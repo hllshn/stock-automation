@@ -1,0 +1,20 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="tr">
+<head th:replace="~{fragments/head :: pageHead('Hata')}"></head>
+<body>
+<main class="container py-5">
+    <div class="card mx-auto text-center" style="max-width: 480px;">
+        <div class="card-body p-4">
+            <i class="fas fa-triangle-exclamation fa-3x text-danger mb-3" aria-hidden="true"></i>
+            <p th:if="${status != null}" class="stat-value mb-1" th:text="${status}">500</p>
+            <h1 class="h4 mb-2">Bir hata oluştu</h1>
+            <p class="text-muted mb-4" th:text="${status != null ? 'Hata kodu: ' + status + '. Lütfen tekrar deneyin.' : 'İstek işlenemedi.'}">İstek işlenemedi.</p>
+            <a href="/sales" class="btn btn-primary btn-lg">
+                <i class="fas fa-arrow-left" aria-hidden="true"></i> Satış ekranına dön
+            </a>
+        </div>
+    </div>
+</main>
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
+</body>
+</html>

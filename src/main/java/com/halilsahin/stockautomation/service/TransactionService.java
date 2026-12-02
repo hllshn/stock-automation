@@ -1,19 +1,19 @@
 package com.halilsahin.stockautomation.service;
 
+import com.halilsahin.stockautomation.entity.Customer;
+import com.halilsahin.stockautomation.entity.Debt;
 import com.halilsahin.stockautomation.entity.Transaction;
 import com.halilsahin.stockautomation.entity.Sale;
 import com.halilsahin.stockautomation.entity.SaleItem;
 import com.halilsahin.stockautomation.enums.TransactionType;
 import com.halilsahin.stockautomation.repository.TransactionRepository;
-import com.halilsahin.stockautomation.transaction.TransactionHandler;
-import com.halilsahin.stockautomation.transaction.TransactionHandlerFactory;
-import com.halilsahin.stockautomation.transaction.TransactionContext;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
@@ -24,11 +24,9 @@ import java.util.stream.Collectors;
 public class TransactionService {
 
     private final TransactionRepository transactionRepository;
-    private final TransactionHandlerFactory handlerFactory;
 
-    public TransactionService(TransactionRepository transactionRepository, TransactionHandlerFactory handlerFactory) {
+    public TransactionService(TransactionRepository transactionRepository) {
         this.transactionRepository = transactionRepository;
-        this.handlerFactory = handlerFactory;
     }
 
     public Page<Transaction> findTransactions(String type, String startDate, String endDate, Pageable pageable) {
@@ -47,38 +45,68 @@ public class TransactionService {
         return transactionRepository.findAll(pageable);
     }
 
-    public void createSaleTransaction(Sale sale, List<SaleItem> saleItems) {
-        Transaction transaction = Transaction.createSaleTransaction(
-            sale, 
-            BigDecimal.valueOf(sale.getFinalTotal())
-        );
-        
-        StringBuilder description = new StringBuilder();
-        description.append("Satılan Ürünler: ");
-        
-        for (int i = 0; i < saleItems.size(); i++) {
-            SaleItem item = saleItems.get(i);
-            description.append(item.getQuantity())
-                .append(" Adet ")
-                .append(item.getProduct().getName());
-            
-            if (i < saleItems.size() - 1) {
+    // Satış hareketi: "Satılan Ürünler: 2 Adet X, 1 Adet Y (Toplam %10,0 iskonto uygulandı)"
+    public void recordSale(Sale sale) {
+        StringBuilder description = new StringBuilder("Satılan Ürünler: ");
+        List<SaleItem> items = sale.getSaleItems();
+        for (int i = 0; i < items.size(); i++) {
+            if (i > 0) {
                 description.append(", ");
             }
+            description.append(items.get(i).getQuantity()).append(" Adet ").append(items.get(i).getProduct().getName());
         }
-        
-        String discountInfo = sale.getDiscountRate() > 0 ? 
-            String.format(" (Toplam %%%.1f iskonto uygulandı)", sale.getDiscountRate()) : "";
-        description.append(discountInfo);
-        
+        double discountRate = sale.getDiscountRate().doubleValue();
+        if (discountRate > 0) {
+            description.append(String.format(" (Toplam %%%.1f iskonto uygulandı)", discountRate));
+        }
+        Transaction transaction = Transaction.createSaleTransaction(sale, sale.getFinalTotal());
         transaction.setDescription(description.toString());
-        
         transactionRepository.save(transaction);
     }
 
-    public void processTransaction(TransactionType type, TransactionContext context) {
-        TransactionHandler handler = handlerFactory.getHandler(type);
-        handler.handleTransaction(context);
+    // Borç hareketi (DEBT_IN / DEBT_OUT / DEBT_PAYMENT / DEBT_COLLECTION)
+    public void recordDebt(Debt debt, TransactionType type, BigDecimal rawAmount) {
+        BigDecimal amount = rawAmount.setScale(2, RoundingMode.HALF_UP);
+        Customer customer = debt.getCustomer();
+        BigDecimal balance = customer.getBalance() != null ? customer.getBalance() : BigDecimal.ZERO;
+        BigDecimal newBalance = switch (type) {
+            case DEBT_IN, DEBT_COLLECTION -> balance.add(amount);
+            case DEBT_OUT, DEBT_PAYMENT -> balance.subtract(amount);
+            default -> throw new IllegalArgumentException("Geçersiz işlem tipi: " + type);
+        };
+        String action = switch (type) {
+            case DEBT_IN -> "Borç Alındı";
+            case DEBT_OUT -> "Borç Verildi";
+            case DEBT_PAYMENT -> "Borç Ödendi";
+            default -> "Alacak Tahsil Edildi";
+        };
+        StringBuilder description = new StringBuilder(action).append(" - ")
+            .append(customer.getFirstName()).append(" ").append(customer.getLastName()).append(" - ")
+            .append(String.format("%.2f TL", amount));
+        if (debt.getDebtType() != null) {
+            description.append(" (").append(debt.getDebtType().getDisplayName()).append(")");
+        }
+
+        Transaction transaction = Transaction.createDebtTransaction(customer, amount, balance, newBalance);
+        transaction.setType(type);
+        transaction.setDescription(description.toString());
+        transaction.setDebt(debt);
+        transaction.setDate(LocalDateTime.now());
+        transactionRepository.save(transaction);
+    }
+
+    // Müşteri kaydı / güncellemesi (tutar yok)
+    public void recordCustomer(Customer customer, TransactionType type) {
+        String action = type == TransactionType.CUSTOMER_ADD ? "Yeni Müşteri Kaydı" : "Müşteri Bilgileri Güncellendi";
+        String description = action + " - " + customer.getFirstName() + " " + customer.getLastName()
+            + (customer.getPhoneNumber() != null ? " (" + customer.getPhoneNumber() + ")" : "");
+        Transaction transaction = new Transaction();
+        transaction.setType(type);
+        transaction.setCustomer(customer);
+        transaction.setDescription(description);
+        transaction.setAmount(BigDecimal.ZERO);
+        transaction.setDate(LocalDateTime.now());
+        transactionRepository.save(transaction);
     }
 
     public void save(Transaction transaction) {
@@ -132,10 +160,20 @@ public class TransactionService {
         LocalDateTime startOfDay = LocalDate.now().atStartOfDay();
         LocalDateTime endOfDay = LocalDate.now().plusDays(1).atStartOfDay();
         
-        return transactionRepository.findAll().stream()
-            .filter(t -> t.getDate().isAfter(startOfDay) && t.getDate().isBefore(endOfDay))
+        // Sadece satışlar (stok girişi / borç hareketleri ciro değildir)
+        return transactionRepository.findByTypeAndDateBetween(
+                TransactionType.SALE, startOfDay, endOfDay, Pageable.unpaged()).getContent().stream()
+            .filter(t -> t.getDate().isBefore(endOfDay))
             .map(Transaction::getAmount)
             .reduce(BigDecimal.ZERO, BigDecimal::add);
+    }
+
+    /** Tarih aralığında satış tutarına göre en çok satan ürünler (ürün adı -> tutar). */
+    public java.util.Map<String, BigDecimal> findTopProducts(LocalDateTime start, LocalDateTime end, int limit) {
+        java.util.Map<String, BigDecimal> result = new java.util.LinkedHashMap<>();
+        transactionRepository.findTopSellingProducts(start, end, org.springframework.data.domain.PageRequest.of(0, limit))
+            .forEach(row -> result.put((String) row[0], (BigDecimal) row[1]));
+        return result;
     }
 
     // İki tarih arasındaki tüm işlemleri getiren metod

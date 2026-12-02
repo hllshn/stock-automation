@@ -1,71 +1,59 @@
 <!DOCTYPE html>
 <html xmlns:th="http://www.thymeleaf.org" lang="tr">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Borç Ödeme</title>
-    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
-    <style>
-        .card {
-            box-shadow: 0 2px 4px rgba(0,0,0,0.1);
-            border-radius: 10px;
-            border: none;
-        }
-        .card-header {
-            background-color: #f8f9fa;
-            border-bottom: 2px solid #e9ecef;
-            border-radius: 10px 10px 0 0 !important;
-        }
-        .btn-action {
-            padding: 0.25rem 0.5rem;
-            margin: 0.15rem;
-            border-radius: 4px;
-            transition: all 0.3s ease;
-        }
-        .btn-action:hover {
-            transform: translateY(-2px);
-        }
-    </style>
-</head>
-<body class="bg-light">
+<head th:replace="~{fragments/head :: pageHead('Borç Ödeme')}"></head>
+<body>
     <div th:insert="~{fragments/navbar.html :: navbar}"></div>
 
-    <div class="container mt-5">
-        <div class="card">
-            <div class="card-header">
-                <h3>
-                    <i class="fas fa-money-bill-wave"></i> Borç Ödeme
-                </h3>
+    <main class="container mb-5">
+        <div th:if="${error}" class="alert alert-danger" th:text="${error}"></div>
+        <div th:if="${success}" class="alert alert-success" th:text="${success}"></div>
+
+        <div class="page-head">
+            <h1><i class="fas fa-money-bill-wave" aria-hidden="true"></i> Borç Ödeme</h1>
+            <div class="actions">
+                <a th:href="@{/debts/all}" class="btn btn-outline-secondary">
+                    <i class="fas fa-arrow-left" aria-hidden="true"></i> Geri Dön
+                </a>
             </div>
+        </div>
+
+        <div class="card">
             <div class="card-body">
-                <div class="row mb-4">
-                    <div class="col-md-6">
-                        <h5>Borç Detayları</h5>
+                <div class="row g-4 mb-4">
+                    <div class="col-12 col-lg-6">
+                        <h2 class="h5">Borç Detayları</h2>
                         <table class="table table-sm">
                             <tr>
                                 <th>Müşteri:</th>
-                                <td>
+                                <td class="text-end">
                                     <span th:if="${debt.customer != null}" 
                                           th:text="${debt.customer.firstName + ' ' + debt.customer.lastName}">
                                     </span>
                                 </td>
                             </tr>
                             <tr>
-                                <th>Tutar:</th>
-                                <td th:text="${debt.amount + ' TL'}"></td>
+                                <th>İlk Tutar:</th>
+                                <td class="text-end amount" th:text="${#numbers.formatDecimal(debt.originalAmount, 1, 'POINT', 2, 'COMMA')} + ' TL'"></td>
+                            </tr>
+                            <tr>
+                                <th>Ödenen:</th>
+                                <td class="text-end amount" th:text="${#numbers.formatDecimal(debt.paidAmount, 1, 'POINT', 2, 'COMMA')} + ' TL'"></td>
+                            </tr>
+                            <tr>
+                                <th>Kalan:</th>
+                                <td class="text-end amount fw-bold fs-5 text-danger" th:text="${#numbers.formatDecimal(debt.amount, 1, 'POINT', 2, 'COMMA')} + ' TL'"></td>
                             </tr>
                             <tr>
                                 <th>Vade Tarihi:</th>
-                                <td th:text="${#temporals.format(debt.dueDate, 'dd MMM yyyy')}"></td>
+                                <td class="text-end" th:text="${#temporals.format(debt.dueDate, 'dd MMM yyyy')}"></td>
                             </tr>
                         </table>
                     </div>
                     
                     <!-- Taksit Bilgileri -->
-                    <div class="col-md-6" th:if="${debt.installments != null && !debt.installments.empty}">
-                        <h5>Taksit Bilgileri</h5>
-                        <table class="table table-sm">
+                    <div class="col-12 col-lg-6" th:if="${debt.installments != null && !debt.installments.empty}">
+                        <h2 class="h5">Taksit Bilgileri</h2>
+                        <table class="table table-sm table-stack">
                             <thead>
                                 <tr>
                                     <th>Taksit No</th>
@@ -77,20 +65,20 @@
                             </thead>
                             <tbody>
                                 <tr th:each="installment, stat : ${debt.installments}">
-                                    <td th:text="${stat.count}"></td>
-                                    <td th:text="${installment.amount + ' TL'}"></td>
-                                    <td th:text="${#temporals.format(installment.dueDate, 'dd MMM yyyy')}"></td>
-                                    <td>
+                                    <td data-label="Taksit No" th:text="${stat.count}"></td>
+                                    <td data-label="Tutar" class="amount" th:text="${installment.amount + ' TL'}"></td>
+                                    <td data-label="Vade" th:text="${#temporals.format(installment.dueDate, 'dd MMM yyyy')}"></td>
+                                    <td data-label="Durum">
                                         <span th:class="${installment.paid ? 'badge bg-success' : 'badge bg-danger'}"
                                               th:text="${installment.paid ? 'Ödendi' : 'Ödenmedi'}">
                                         </span>
                                     </td>
-                                    <td>
-                                        <form th:if="${!installment.paid}" 
-                                              th:action="@{/debts/pay-installment/{id}(id=${installment.id})}" 
-                                              method="post" style="display: inline;">
+                                    <td class="cell-actions">
+                                        <form th:if="${!installment.paid}"
+                                              th:action="@{/debts/pay-installment/{id}(id=${installment.id})}"
+                                              method="post" class="d-inline">
                                             <button type="submit" class="btn btn-sm btn-success">
-                                                <i class="fas fa-check"></i> Öde
+                                                <i class="fas fa-check" aria-hidden="true"></i> Öde
                                             </button>
                                         </form>
                                     </td>
@@ -101,17 +89,18 @@
                 </div>
 
                 <!-- Kısmi Ödeme Formu -->
-                <form th:action="@{/debts/pay/{id}(id=${debt.id})}" method="post" class="mb-4">
-                    <div class="row g-3">
-                        <div class="col-md-4">
-                            <label for="amount" class="form-label">Ödenecek Tutar</label>
-                            <input type="number" id="amount" name="amount" class="form-control" 
-                                   th:max="${debt.amount}" step="0.01" required
+                <form th:action="@{/debts/pay/{id}(id=${debt.id})}" method="post">
+                    <h2 class="h5">Ödeme Yap</h2>
+                    <div class="row g-3 align-items-end">
+                        <div class="col-12 col-md-5">
+                            <label for="amount" class="form-label">Ödenecek Tutar (TL)</label>
+                            <input type="number" id="amount" name="amount" class="form-control form-control-lg" inputmode="decimal" 
+                                   th:max="${debt.amount}" min="0.01" step="0.01" required
                                    th:value="${debt.amount}"/>
                         </div>
-                        <div class="col-md-4">
+                        <div class="col-12 col-md-4">
                             <label for="paymentMethod" class="form-label">Ödeme Yöntemi</label>
-                            <select id="paymentMethod" name="paymentMethod" class="form-select" required>
+                            <select id="paymentMethod" name="paymentMethod" class="form-select form-select-lg" required>
                                 <option value="">Ödeme yöntemi seçin</option>
                                 <option th:each="method : ${T(com.halilsahin.stockautomation.enums.PaymentMethod).values()}"
                                         th:value="${method}"
@@ -119,20 +108,16 @@
                                 </option>
                             </select>
                         </div>
-                        <div class="col-md-4 d-flex align-items-end">
-                            <button type="submit" class="btn btn-success">
-                                <i class="fas fa-check"></i> Ödemeyi Tamamla
+                        <div class="col-12 col-md-3">
+                            <button type="submit" class="btn btn-success btn-lg w-100">
+                                <i class="fas fa-check" aria-hidden="true"></i> Ödemeyi Tamamla
                             </button>
                         </div>
                     </div>
                 </form>
-
-                <a th:href="@{/debts}" class="btn btn-secondary">
-                    <i class="fas fa-arrow-left"></i> Geri Dön
-                </a>
             </div>
         </div>
-    </div>
+    </main>
 
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
 </body>

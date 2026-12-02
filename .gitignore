@@ -35,3 +35,9 @@ out/
 
 ### VS Code ###
 .vscode/
+
+### Uploaded documents (customer invoices/cheques) - never commit
+src/main/resources/static/images/*
+!src/main/resources/static/images/.gitkeep
+.DS_Store
+.env

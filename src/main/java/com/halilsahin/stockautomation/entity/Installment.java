@@ -4,6 +4,7 @@ import jakarta.persistence.*;
 import lombok.*;
 import org.hibernate.proxy.HibernateProxy;
 
+import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.Objects;
 
@@ -17,7 +18,8 @@ public class Installment {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
-    private double amount;               // Taksit tutarı
+    @Column(precision = 10, scale = 2)
+    private BigDecimal amount;           // Taksit tutarı
     private LocalDateTime dueDate;       // Vade tarihi
     // Taksit ödeme tarihi (varsa)
     private LocalDateTime paymentDate;
@@ -25,7 +27,12 @@ public class Installment {
 
     @ManyToOne
     @JoinColumn(name = "debt_id")
+    @ToString.Exclude
     private Debt debt;
+
+    public BigDecimal getAmount() {
+        return amount == null ? null : amount.setScale(2, java.math.RoundingMode.HALF_UP);
+    }
 
     @Override
     public final boolean equals(Object o) {

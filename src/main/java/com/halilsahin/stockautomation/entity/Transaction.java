@@ -1,7 +1,6 @@
 package com.halilsahin.stockautomation.entity;
 
 import com.halilsahin.stockautomation.enums.TransactionType;
-import com.halilsahin.stockautomation.enums.DebtType;
 import jakarta.persistence.*;
 import lombok.*;
 import org.hibernate.proxy.HibernateProxy;
@@ -43,12 +42,14 @@ public class Transaction {
     @JoinColumn(name = "customer_id")
     private Customer customer;
 
-    @OneToOne(cascade = CascadeType.ALL, fetch = FetchType.LAZY)
+    // Bir borcun oluşturma, ödeme, tahsilat ve taksit hareketlerinin hepsi aynı borca bağlanır.
+    // Cascade yok: hareket kaydı silinince borç silinmemeli.
+    @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "debt_id")
     private Debt debt;
 
     // İşlem detayları
-    @Column
+    @Column(columnDefinition = "TEXT")
     private String description;
 
     @Column(name = "previous_balance")

@@ -18,13 +18,20 @@ import java.util.List;
 @Repository
 public interface TransactionRepository extends JpaRepository<Transaction, Long> {
     List<Transaction> findAllByOrderByDateDesc();
-    Page<Transaction> findAll(Pageable pageable);
     Page<Transaction> findByTypeAndDateBetween(
             TransactionType type, LocalDateTime startDate, LocalDateTime endDate, Pageable pageable);
     Page<Transaction> findByDateBetween(LocalDateTime startDate, LocalDateTime endDate, Pageable pageable);
     List<Transaction> findByProductOrderByDateDesc(Product product);
     List<Transaction> findByCustomerOrderByDateDesc(Customer customer);
     
+    // En çok satan ürünler: SALE hareketlerinde ürün yok, bu yüzden satış kalemlerinden hesaplanır
+    @Query("SELECT si.product.name, SUM(si.subtotal) FROM SaleItem si " +
+           "WHERE si.sale.date >= :start AND si.sale.date < :end " +
+           "GROUP BY si.product.name ORDER BY SUM(si.subtotal) DESC")
+    List<Object[]> findTopSellingProducts(@Param("start") LocalDateTime start,
+                                          @Param("end") LocalDateTime end,
+                                          Pageable pageable);
+
     // Ürüne göre işlemleri sil
     @Modifying
     @Query("DELETE FROM Transaction t WHERE t.product = :product")

@@ -1,5 +1,5 @@
 # Build stage
-FROM gradle:8.0.2-jdk17 AS builder
+FROM gradle:8.10.2-jdk17 AS builder
 WORKDIR /app
 COPY . .
 RUN gradle bootJar --no-daemon
@@ -11,7 +11,7 @@ COPY --from=builder /app/build/libs/stock-automation-*.jar app.jar
 
 # Metadata
 LABEL maintainer="Halil Sahin"
-LABEL version="2.0.1"
+LABEL version="3.0.0"
 LABEL description="Stock Automation Application"
 
 # Health check

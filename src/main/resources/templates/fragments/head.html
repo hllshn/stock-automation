@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="tr">
+<!--
+  Shared <head> for every page.
+    Plain:        <head th:replace="~{fragments/head :: pageHead('Satış')}"></head>
+    With extras:  <head th:replace="~{fragments/head :: pageHeadWith('Satış', ~{::style})}">
+                      <style> ...only rules this page really needs... </style>
+                  </head>
+-->
+<head>
+    <th:block th:fragment="links">
+        <meta charset="UTF-8">
+        <meta name="viewport" content="width=device-width, initial-scale=1">
+        <meta name="theme-color" content="#0f172a">
+        <link rel="preconnect" href="https://fonts.googleapis.com">
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+        <link href="https://fonts.googleapis.com/css2?family=Nunito+Sans:wght@400;600;700&family=Rubik:wght@500;600;700&display=swap" rel="stylesheet">
+        <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
+        <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+        <link rel="stylesheet" th:href="@{/css/app.css}">
+    </th:block>
+</head>
+
+<head th:fragment="pageHead(title)">
+    <th:block th:replace="~{fragments/head :: links}"></th:block>
+    <title th:text="${title} + ' · Hayalim Züccaciye'">Hayalim Züccaciye</title>
+</head>
+
+<head th:fragment="pageHeadWith(title, extras)">
+    <th:block th:replace="~{fragments/head :: links}"></th:block>
+    <title th:text="${title} + ' · Hayalim Züccaciye'">Hayalim Züccaciye</title>
+    <th:block th:replace="${extras}"></th:block>
+</head>
+<body></body>
+</html>

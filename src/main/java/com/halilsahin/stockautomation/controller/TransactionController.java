@@ -2,7 +2,6 @@ package com.halilsahin.stockautomation.controller;
 
 import com.halilsahin.stockautomation.entity.Transaction;
 import com.halilsahin.stockautomation.service.TransactionService;
-import com.halilsahin.stockautomation.service.DebtService;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
@@ -23,18 +22,18 @@ import java.io.IOException;
 import com.itextpdf.text.DocumentException;
 import java.time.format.DateTimeFormatter;
 import jakarta.servlet.http.HttpServletResponse;
+import lombok.extern.slf4j.Slf4j;
 
+@Slf4j
 @Controller
 public class TransactionController {
 
     private final TransactionService transactionService;
-    private final DebtService debtService;
     private static final int PAGE_SIZE = 20; // Sayfa başına gösterilecek işlem sayısı
 
     @Autowired
-    public TransactionController(TransactionService transactionService, DebtService debtService) {
+    public TransactionController(TransactionService transactionService) {
         this.transactionService = transactionService;
-        this.debtService = debtService;
     }
 
     @GetMapping("/transactions")
@@ -46,24 +45,20 @@ public class TransactionController {
             @RequestParam(required = false) String startDate,
             @RequestParam(required = false) String endDate,
             Model model) {
-        
+
         Sort sort = Sort.by(direction.equalsIgnoreCase("asc") ? Sort.Direction.ASC : Sort.Direction.DESC, sortBy);
         Pageable pageable = PageRequest.of(page, PAGE_SIZE, sort);
-        
+
         // İşlemleri getir
         Page<Transaction> transactionPage = transactionService.findTransactions(
             type, startDate, endDate, pageable);
-        
-        // Debug için
-        System.out.println("Toplam işlem sayısı: " + transactionPage.getTotalElements());
-        System.out.println("Mevcut sayfa içeriği: " + transactionPage.getContent().size());
-        
+
+        log.debug("Toplam işlem sayısı: {}, mevcut sayfa içeriği: {}",
+            transactionPage.getTotalElements(), transactionPage.getContent().size());
+
         // Dashboard istatistiklerini ekle
         addDashboardStats(model);
-        
-        // Borç istatistiklerini ekle
-        model.addAttribute("debtStats", debtService.getDebtStatistics());
-        
+
         // Sayfalama bilgilerini modele ekle
         model.addAttribute("transactions", transactionPage.getContent());
         model.addAttribute("currentPage", page);
@@ -74,7 +69,7 @@ public class TransactionController {
         model.addAttribute("type", type);
         model.addAttribute("startDate", startDate);
         model.addAttribute("endDate", endDate);
-        
+
         return "transactions";
     }
 
@@ -93,15 +88,26 @@ public class TransactionController {
             case STOCK_OUT:
                 return "stock-transaction-detail";
             case SALE:
-                return "redirect:/sales/detail/" + transaction.getSale().getId();
+                if (transaction.getSale() != null) {
+                    return "redirect:/sales/detail/" + transaction.getSale().getId();
+                }
+                break;
             case DEBT_IN:
             case DEBT_OUT:
             case DEBT_PAYMENT:
             case DEBT_COLLECTION:
-                return "redirect:/debts/detail/" + transaction.getDebt().getId();
+                if (transaction.getDebt() != null) {
+                    return "redirect:/debts/detail/" + transaction.getDebt().getId();
+                }
+                break;
             default:
-                return "transaction-detail"; // Genel detay sayfası
+                break;
         }
+        // Bağlı kayıt yoksa (ör. ödeme satırları, müşteri işlemleri) müşteriye ya da listeye dön
+        if (transaction.getCustomer() != null) {
+            return "redirect:/customers/detail/" + transaction.getCustomer().getId();
+        }
+        return "redirect:/transactions";
     }
 
     /**
@@ -111,38 +117,30 @@ public class TransactionController {
         // Toplam işlem sayısı
         long totalTransactions = transactionService.countAllTransactions();
         model.addAttribute("totalTransactions", totalTransactions);
-        
+
         // Günlük işlem sayısı
         long todayTransactions = transactionService.countTransactionsByDateRange(
-            LocalDate.now().atStartOfDay(), 
+            LocalDate.now().atStartOfDay(),
             LocalDateTime.now()
         );
         model.addAttribute("todayTransactions", todayTransactions);
-        
+
         // Haftalık işlem sayısı
         LocalDate startOfWeek = LocalDate.now().minusDays(LocalDate.now().getDayOfWeek().getValue() - 1);
         long weeklyTransactions = transactionService.countTransactionsByDateRange(
-            startOfWeek.atStartOfDay(), 
+            startOfWeek.atStartOfDay(),
             LocalDateTime.now()
         );
         model.addAttribute("weeklyTransactions", weeklyTransactions);
-        
-        // Aylık işlem sayısı
-        LocalDate startOfMonth = LocalDate.now().withDayOfMonth(1);
-        long monthlyTransactions = transactionService.countTransactionsByDateRange(
-            startOfMonth.atStartOfDay(), 
-            LocalDateTime.now()
-        );
-        model.addAttribute("monthlyTransactions", monthlyTransactions);
-        
+
         // Son 5 işlem
         List<Transaction> recentTransactions = transactionService.findRecentTransactions(5);
         model.addAttribute("recentTransactions", recentTransactions);
-        
+
         // En yüksek tutarlı işlemler
         List<Transaction> highestAmountTransactions = transactionService.findHighestAmountTransactions(5);
         model.addAttribute("highestAmountTransactions", highestAmountTransactions);
-        
+
         // Günlük toplam tutar
         BigDecimal dailyTotal = transactionService.calculateDailyTotal();
         model.addAttribute("dailyTotal", dailyTotal);
@@ -157,17 +155,17 @@ public class TransactionController {
             @RequestParam(required = false) String endDate,
             @RequestParam(required = false) Double minAmount,
             @RequestParam(required = false) Double maxAmount) throws IOException, DocumentException {
-        
+
         response.setContentType("application/pdf");
         String headerKey = "Content-Disposition";
-        String headerValue = "attachment; filename=islemler_" + 
+        String headerValue = "attachment; filename=islemler_" +
             LocalDateTime.now().format(DateTimeFormatter.ofPattern("yyyy-MM-dd_HH-mm")) + ".pdf";
         response.setHeader(headerKey, headerValue);
 
         // Filtreli verileri al
         List<Transaction> transactions = transactionService.findFilteredTransactions(
             type, startDate, endDate, minAmount, maxAmount);
-        
+
         TransactionPDFExporter exporter = new TransactionPDFExporter(transactions);
         exporter.export(response);
     }
@@ -181,17 +179,17 @@ public class TransactionController {
             @RequestParam(required = false) String endDate,
             @RequestParam(required = false) Double minAmount,
             @RequestParam(required = false) Double maxAmount) throws IOException {
-        
+
         response.setContentType("application/octet-stream");
         String headerKey = "Content-Disposition";
-        String headerValue = "attachment; filename=islemler_" + 
+        String headerValue = "attachment; filename=islemler_" +
             LocalDateTime.now().format(DateTimeFormatter.ofPattern("yyyy-MM-dd_HH-mm")) + ".xlsx";
         response.setHeader(headerKey, headerValue);
 
         // Filtreli verileri al
         List<Transaction> transactions = transactionService.findFilteredTransactions(
             type, startDate, endDate, minAmount, maxAmount);
-        
+
         TransactionExcelExporter exporter = new TransactionExcelExporter(transactions);
         exporter.export(response);
     }

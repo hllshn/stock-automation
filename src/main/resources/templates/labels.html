@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="tr">
+<head th:replace="~{fragments/head :: pageHeadWith('Etiketler', ~{::.page-extra})}">
+    <style class="page-extra">
+        .label-form .form-control { width: 4.5rem; flex: 0 0 auto; }
+    </style>
+</head>
+<body>
+<div th:insert="~{fragments/navbar.html :: navbar}"></div>
+
+<main class="container mb-5">
+    <div th:if="${success}" class="alert alert-success alert-dismissible fade show mt-3" role="alert">
+        <i class="fas fa-check-circle" aria-hidden="true"></i>
+        <span th:text="${success}"></span>
+        <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Kapat"></button>
+    </div>
+    <div th:if="${error}" class="alert alert-danger alert-dismissible fade show mt-3" role="alert">
+        <i class="fas fa-exclamation-circle" aria-hidden="true"></i>
+        <span th:text="${error}"></span>
+        <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Kapat"></button>
+    </div>
+
+    <div class="page-head d-flex flex-wrap justify-content-between align-items-center gap-2">
+        <h1><i class="fas fa-tags" aria-hidden="true"></i> Etiketler</h1>
+        <!-- Yeni ürün formu barkodsuz üründe barkodu kendisi üretir ve ürün etiketini basar -->
+        <a th:href="@{/products}" class="btn btn-success">
+            <i class="fas fa-plus" aria-hidden="true"></i> Yeni ürün ekle ve etiket bas
+        </a>
+    </div>
+
+    <div class="alert alert-info">
+        <i class="fas fa-info-circle" aria-hidden="true"></i>
+        <strong>Ürün etiketi:</strong> 4'lü rulo (20×40 mm), her sıraya aynı etiketten 4 tane basılır, adet 4'e yuvarlanır.
+        <strong>Raf etiketi:</strong> 80×40 mm tek sticker rulo. Rulo değiştirince yazıcıda FEED tuşuna basılı tutarak kalibre edin.
+    </div>
+
+    <form th:action="@{/labels}" method="get" role="search" class="mb-3" style="max-width: 32rem;">
+        <label for="keyword" class="visually-hidden">Ürün ara</label>
+        <div class="input-group">
+            <span class="input-group-text"><i class="fas fa-search" aria-hidden="true"></i></span>
+            <input type="search" class="form-control" id="keyword" name="keyword" autofocus
+                   placeholder="Ürün adı veya barkod okutun" th:value="${keyword}">
+            <button type="submit" class="btn btn-primary">Ara</button>
+        </div>
+    </form>
+
+    <div class="card">
+        <div class="table-responsive">
+            <table class="table table-hover table-stack mb-0">
+                <thead>
+                <tr>
+                    <th>Barkod</th>
+                    <th>Ürün Adı</th>
+                    <th class="text-end">Satış Fiyatı</th>
+                    <th class="text-end">Etiket</th>
+                </tr>
+                </thead>
+                <tbody>
+                <tr th:each="product : ${products}">
+                    <td data-label="Barkod" th:text="${product.barcode}"></td>
+                    <td data-label="Ürün Adı" class="fw-semibold" th:text="${product.name}"></td>
+                    <td data-label="Satış Fiyatı" class="text-end amount fw-bold"
+                        th:text="${#numbers.formatDecimal(product.price, 1, 'POINT', 2, 'COMMA')} + ' TL'"></td>
+                    <td class="text-end cell-actions">
+                        <form th:action="@{/labels/{id}/print(id=${product.id})}" method="post"
+                              class="d-flex flex-wrap gap-1 justify-content-end label-form">
+                            <input type="hidden" name="keyword" th:value="${keyword}">
+                            <input type="hidden" name="page" th:value="${currentPage}">
+                            <input type="number" name="copies" value="1" min="1" max="500"
+                                   class="form-control form-control-sm" title="Etiket adedi"
+                                   th:aria-label="${product.name} + ' etiket adedi'">
+                            <button type="submit" name="type" value="product" class="btn btn-info btn-sm">
+                                <i class="fas fa-barcode" aria-hidden="true"></i> Ürün Etiketi
+                            </button>
+                            <button type="submit" name="type" value="shelf" class="btn btn-warning btn-sm">
+                                <i class="fas fa-tag" aria-hidden="true"></i> Raf Etiketi
+                            </button>
+                        </form>
+                    </td>
+                </tr>
+                <tr th:if="${#lists.isEmpty(products)}" class="empty-row">
+                    <td colspan="4" class="text-center text-muted py-5">Ürün bulunamadı.</td>
+                </tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <nav th:if="${totalPages > 1}" aria-label="Sayfalar" class="mt-3">
+        <ul class="pagination mb-0">
+            <li class="page-item" th:classappend="${currentPage == 0 ? 'disabled' : ''}">
+                <a class="page-link" th:href="@{/labels(keyword=${keyword},page=${currentPage - 1})}">Önceki</a>
+            </li>
+            <li class="page-item disabled">
+                <span class="page-link" th:text="${currentPage + 1} + ' / ' + ${totalPages}"></span>
+            </li>
+            <li class="page-item" th:classappend="${currentPage >= totalPages - 1 ? 'disabled' : ''}">
+                <a class="page-link" th:href="@{/labels(keyword=${keyword},page=${currentPage + 1})}">Sonraki</a>
+            </li>
+        </ul>
+    </nav>
+</main>
+</body>
+</html>

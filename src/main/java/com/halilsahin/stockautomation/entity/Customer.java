@@ -49,9 +49,11 @@ public class Customer {
     private BigDecimal totalCredit = BigDecimal.ZERO;
     
     @OneToMany(mappedBy = "customer")
+    @ToString.Exclude
     private List<Debt> debts = new ArrayList<>();
     
     @OneToMany(mappedBy = "customer")
+    @ToString.Exclude
     private List<Transaction> transactions = new ArrayList<>();
 
     @PrePersist

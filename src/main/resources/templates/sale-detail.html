@@ -1,78 +1,79 @@
 <!DOCTYPE html>
 <html xmlns:th="http://www.thymeleaf.org" lang="tr">
-<head>
-    <meta charset="UTF-8">
-    <title>Satış Detayı</title>
-    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
-    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
-    <style>
-        .detail-card {
-            background: white;
-            border-radius: 10px;
-            padding: 20px;
-            margin-bottom: 30px;
-            box-shadow: 0 2px 4px rgba(0,0,0,0.1);
-        }
-    </style>
-</head>
-<body class="bg-light">
-    <div th:replace="~{fragments/navbar :: navbar}"></div>
+<head th:replace="~{fragments/head :: pageHead('Satış Detayı')}"></head>
+<body>
+<div th:replace="~{fragments/navbar :: navbar}"></div>
 
-    <div class="container mt-5">
-        <div class="detail-card">
-            <div class="d-flex justify-content-between align-items-center mb-4">
-                <h2><i class="fas fa-receipt"></i> Satış Detayı</h2>
-                <a href="/transactions" class="btn btn-secondary">
-                    <i class="fas fa-arrow-left"></i> Geri Dön
-                </a>
+<main class="container mb-5">
+    <div class="page-head">
+        <h1><i class="fas fa-receipt" aria-hidden="true"></i> Satış Detayı</h1>
+        <div class="actions">
+            <form th:action="@{/sales/detail/{id}/print-receipt(id=${sale.id})}" method="post" class="d-inline">
+                <button type="submit" class="btn btn-primary">
+                    <i class="fas fa-print" aria-hidden="true"></i> Fişi Yazdır
+                </button>
+            </form>
+            <a href="/transactions" class="btn btn-outline-secondary">
+                <i class="fas fa-arrow-left" aria-hidden="true"></i> Geri Dön
+            </a>
+        </div>
+    </div>
+
+    <div th:if="${success}" class="alert alert-success" role="alert">
+        <i class="fas fa-check-circle" aria-hidden="true"></i> <span th:text="${success}"></span>
+    </div>
+    <div th:if="${warning}" class="alert alert-warning" role="alert">
+        <i class="fas fa-print" aria-hidden="true"></i> <span th:text="${warning}"></span>
+    </div>
+
+    <div class="card mb-3">
+        <div class="card-body stat-grid">
+            <div>
+                <div class="stat-label">Tarih</div>
+                <div class="fw-semibold fs-5" th:text="${#temporals.format(sale.date, 'dd/MM/yyyy HH:mm')}"></div>
             </div>
-
-            <div class="row">
-                <div class="col-md-6">
-                    <div class="card">
-                        <div class="card-header bg-primary text-white">
-                            <h5 class="mb-0">Satış Bilgileri</h5>
-                        </div>
-                        <div class="card-body">
-                            <p><strong>Tarih:</strong> <span th:text="${#temporals.format(sale.date, 'dd/MM/yyyy HH:mm')}"></span></p>
-                            <p><strong>Toplam:</strong> <span th:text="${#numbers.formatDecimal(sale.total, 0, 'COMMA', 2, 'POINT')}"></span> TL</p>
-                            <p><strong>İskonto:</strong> <span th:text="${#numbers.formatDecimal(sale.discountRate, 0, 'COMMA', 2, 'POINT')}"></span>%</p>
-                            <p><strong>Final Tutar:</strong> <span th:text="${#numbers.formatDecimal(sale.finalTotal, 0, 'COMMA', 2, 'POINT')}"></span> TL</p>
-                        </div>
-                    </div>
-                </div>
+            <div>
+                <div class="stat-label">Toplam</div>
+                <div class="fw-semibold fs-5 amount" th:text="${#numbers.formatDecimal(sale.total, 1, 'POINT', 2, 'COMMA')} + ' TL'"></div>
             </div>
-
-            <div class="card mt-4">
-                <div class="card-header bg-success text-white">
-                    <h5 class="mb-0">Satılan Ürünler</h5>
-                </div>
-                <div class="card-body">
-                    <div class="table-responsive">
-                        <table class="table table-hover">
-                            <thead class="table-light">
-                                <tr>
-                                    <th>Ürün</th>
-                                    <th>Miktar</th>
-                                    <th>Birim Fiyat</th>
-                                    <th>Toplam</th>
-                                </tr>
-                            </thead>
-                            <tbody>
-                                <tr th:each="item : ${sale.saleItems}">
-                                    <td th:text="${item.product.name}"></td>
-                                    <td th:text="${item.quantity}"></td>
-                                    <td th:text="${#numbers.formatDecimal(item.unitPrice, 0, 'COMMA', 2, 'POINT')} + ' TL'"></td>
-                                    <td th:text="${#numbers.formatDecimal(item.subtotal, 0, 'COMMA', 2, 'POINT')} + ' TL'"></td>
-                                </tr>
-                            </tbody>
-                        </table>
-                    </div>
-                </div>
+            <div>
+                <div class="stat-label">İskonto</div>
+                <div class="fw-semibold fs-5" th:text="${#numbers.formatDecimal(sale.discountRate, 1, 'POINT', 2, 'COMMA')} + '%'"></div>
+            </div>
+            <div>
+                <div class="stat-label">Final Tutar</div>
+                <div class="stat-value text-success amount" th:text="${#numbers.formatDecimal(sale.finalTotal, 1, 'POINT', 2, 'COMMA')} + ' TL'"></div>
             </div>
         </div>
     </div>
 
-    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
+    <div class="card">
+        <div class="card-header">
+            <h2 class="h5 mb-0">Satılan Ürünler</h2>
+        </div>
+        <div class="table-responsive">
+            <table class="table table-hover table-stack mb-0">
+                <thead>
+                <tr>
+                    <th>Ürün</th>
+                    <th>Miktar</th>
+                    <th class="text-end">Birim Fiyat</th>
+                    <th class="text-end">Toplam</th>
+                </tr>
+                </thead>
+                <tbody>
+                <tr th:each="item : ${sale.saleItems}">
+                    <td class="fw-semibold" data-label="Ürün" th:text="${item.product.name}"></td>
+                    <td data-label="Miktar" th:text="${item.quantity}"></td>
+                    <td class="text-end amount" data-label="Birim Fiyat" th:text="${#numbers.formatDecimal(item.unitPrice, 1, 'POINT', 2, 'COMMA')} + ' TL'"></td>
+                    <td class="text-end amount fw-bold" data-label="Toplam" th:text="${#numbers.formatDecimal(item.subtotal, 1, 'POINT', 2, 'COMMA')} + ' TL'"></td>
+                </tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+</main>
+
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
 </body>
-</html> 
+</html>

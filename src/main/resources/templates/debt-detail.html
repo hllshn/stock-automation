@@ -1,41 +1,25 @@
 <!DOCTYPE html>
 <html xmlns:th="http://www.thymeleaf.org" lang="tr">
-<head>
-    <meta charset="UTF-8">
-    <title>Borç Detayı</title>
-    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
-    <style>
-        .detail-card {
-            background: white;
-            border-radius: 10px;
-            padding: 20px;
-            margin-bottom: 30px;
-            box-shadow: 0 2px 4px rgba(0,0,0,0.1);
-        }
-        .status-badge {
-            font-size: 1.1em;
-            padding: 8px 16px;
-        }
-        .document-link {
-            text-decoration: none;
-            color: inherit;
-        }
-        .document-link:hover {
-            color: #0056b3;
-        }
-    </style>
-</head>
-<body class="bg-light">
+<head th:replace="~{fragments/head :: pageHead('Borç Detayı')}"></head>
+<body>
     <div th:insert="~{fragments/navbar.html :: navbar}"></div>
 
-    <div class="container mt-4">
-        <div class="card">
-            <div class="card-header">
-                <h4>
-                    <i class="fas fa-file-invoice-dollar"></i> Borç Detayı
-                </h4>
+    <main class="container mb-5">
+        <div class="page-head">
+            <h1><i class="fas fa-file-invoice-dollar" aria-hidden="true"></i> Borç Detayı</h1>
+            <div class="actions">
+                <a href="/debts/all" class="btn btn-outline-secondary">
+                    <i class="fas fa-arrow-left" aria-hidden="true"></i> Borç Listesi
+                </a>
+                <a th:if="${!debt.paid}" th:href="@{/debts/payment/{id}(id=${debt.id})}" class="btn btn-success">
+                    <i class="fas fa-money-bill" aria-hidden="true"></i> Ödeme Al
+                </a>
+                <a th:href="@{/debts/edit/{id}(id=${debt.id})}" class="btn btn-warning">
+                    <i class="fas fa-edit" aria-hidden="true"></i> Düzenle
+                </a>
             </div>
+        </div>
+        <div class="card">
             <div class="card-body">
                 <table class="table">
                     <tr>
@@ -57,8 +41,12 @@
                         </td>
                     </tr>
                     <tr>
-                        <th>Tutar:</th>
-                        <td th:text="${#numbers.formatDecimal(debt.amount, 0, 'COMMA', 2, 'POINT')} + ' TL'"></td>
+                        <th>İlk Tutar:</th>
+                        <td class="amount" th:text="${#numbers.formatDecimal(debt.originalAmount, 1, 'POINT', 2, 'COMMA')} + ' TL'"></td>
+                    </tr>
+                    <tr>
+                        <th>Kalan Tutar:</th>
+                        <td class="amount fw-bold fs-5" th:text="${#numbers.formatDecimal(debt.amount, 1, 'POINT', 2, 'COMMA')} + ' TL'"></td>
                     </tr>
                     <tr>
                         <th>Vade Tarihi:</th>
@@ -68,7 +56,7 @@
                         <th>Ödeme Durumu:</th>
                         <td>
                             <span th:if="${debt.paid}" class="badge bg-success">Ödendi</span>
-                            <span th:unless="${debt.paid}" class="badge bg-warning">Ödenmedi</span>
+                            <span th:unless="${debt.paid}" class="badge bg-warning text-dark">Ödenmedi</span>
                         </td>
                     </tr>
                     <tr th:if="${debt.paymentDate != null}">
@@ -88,8 +76,8 @@
 
                 <!-- Taksitler varsa göster -->
                 <div th:if="${!#lists.isEmpty(debt.installments)}" class="mt-4">
-                    <h5>Taksitler</h5>
-                    <table class="table table-striped">
+                    <h2 class="h5">Taksitler</h2>
+                    <table class="table table-striped table-stack">
                         <thead>
                             <tr>
                                 <th>Taksit No</th>
@@ -100,12 +88,12 @@
                         </thead>
                         <tbody>
                             <tr th:each="installment, stat : ${debt.installments}">
-                                <td th:text="${stat.count}"></td>
-                                <td th:text="${#numbers.formatDecimal(installment.amount, 0, 'COMMA', 2, 'POINT')} + ' TL'"></td>
-                                <td th:text="${#temporals.format(installment.dueDate, 'dd MMMM yyyy')}"></td>
-                                <td>
+                                <td data-label="Taksit No" th:text="${stat.count}"></td>
+                                <td data-label="Tutar" class="amount" th:text="${#numbers.formatDecimal(installment.amount, 1, 'POINT', 2, 'COMMA')} + ' TL'"></td>
+                                <td data-label="Vade Tarihi" th:text="${#temporals.format(installment.dueDate, 'dd MMMM yyyy')}"></td>
+                                <td data-label="Durum">
                                     <span th:if="${installment.paid}" class="badge bg-success">Ödendi</span>
-                                    <span th:unless="${installment.paid}" class="badge bg-warning">Ödenmedi</span>
+                                    <span th:unless="${installment.paid}" class="badge bg-warning text-dark">Ödenmedi</span>
                                 </td>
                             </tr>
                         </tbody>
@@ -114,34 +102,34 @@
 
                 <!-- Belgeler varsa göster -->
                 <div th:if="${!#lists.isEmpty(debt.documents)}" class="mt-4">
-                    <h5>İlgili Belgeler</h5>
+                    <h2 class="h5">İlgili Belgeler</h2>
                     <div class="list-group">
                         <a th:each="doc : ${debt.documents}" 
                            th:href="@{/debts/document/{id}(id=${doc.id})}"
-                           class="list-group-item list-group-item-action">
-                            <i class="fas fa-file"></i>
+                           class="list-group-item list-group-item-action text-break">
+                            <i class="fas fa-file" aria-hidden="true"></i>
                             <span th:text="${doc.fileName}"></span>
                         </a>
                     </div>
                 </div>
 
-                <div class="col-md-6" th:if="${debt.debtType == T(com.halilsahin.stockautomation.enums.DebtType).PRODUCT}">
-                    <h6 class="mb-3">Ürün Bilgileri</h6>
+                <div class="col-md-6 mt-4" th:if="${debt.debtType == T(com.halilsahin.stockautomation.enums.DebtType).PRODUCT}">
+                    <h2 class="h6 mb-3">Ürün Bilgileri</h2>
                     <table class="table table-sm">
                         <tr th:each="debtProduct : ${debt.products}">
                             <td>
                                 <strong th:text="${debtProduct.product.name}"></strong><br>
                                 <small class="text-muted" th:text="${debtProduct.product.barcode}"></small><br>
                                 <span th:text="${debtProduct.quantity + ' adet'}"></span> x 
-                                <span th:text="${#numbers.formatDecimal(debtProduct.unitPrice, 0, 'COMMA', 2, 'POINT')} + ' TL'"></span> = 
-                                <strong th:text="${#numbers.formatDecimal(debtProduct.subtotal, 0, 'COMMA', 2, 'POINT')} + ' TL'"></strong>
+                                <span th:text="${#numbers.formatDecimal(debtProduct.unitPrice, 1, 'POINT', 2, 'COMMA')} + ' TL'"></span> = 
+                                <strong th:text="${#numbers.formatDecimal(debtProduct.subtotal, 1, 'POINT', 2, 'COMMA')} + ' TL'"></strong>
                             </td>
                         </tr>
                     </table>
                 </div>
             </div>
         </div>
-    </div>
+    </main>
 
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
 </body>

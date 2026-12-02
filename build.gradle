@@ -5,7 +5,7 @@ plugins {
 }
 
 group = 'com.halilsahin'
-version = '2.3.0'
+version = '3.0.0'
 
 java {
     toolchain {
@@ -30,11 +30,11 @@ repositories {
 
 dependencies {
     testImplementation 'org.springframework.boot:spring-boot-starter-test'
+    testRuntimeOnly 'com.h2database:h2'
     implementation 'org.springframework.boot:spring-boot-starter-data-jpa'
     implementation 'org.springframework.boot:spring-boot-starter-security'
     implementation 'org.springframework.boot:spring-boot-starter-thymeleaf'
     implementation 'org.springframework.boot:spring-boot-starter-web'
-    implementation 'org.thymeleaf.extras:thymeleaf-extras-springsecurity6'
     compileOnly 'org.projectlombok:lombok'
     developmentOnly 'org.springframework.boot:spring-boot-devtools'
     annotationProcessor 'org.projectlombok:lombok'
@@ -44,3 +44,7 @@ dependencies {
     implementation 'org.apache.poi:poi-ooxml:5.2.3'
 }
 
+
+tasks.named('test') {
+    useJUnitPlatform()
+}

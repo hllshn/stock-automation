@@ -10,6 +10,7 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
 import java.util.List;
 
@@ -77,9 +78,14 @@ public class CustomerController {
     }
 
     @PostMapping("/edit/{id}")
-    public String updateCustomer(@PathVariable Long id, Customer customer) {
-        customer.setId(id); // ID'yi set et
-        customerService.save(customer);
+    public String updateCustomer(@PathVariable Long id, Customer customer, RedirectAttributes redirectAttributes) {
+        try {
+            customerService.update(id, customer);
+            redirectAttributes.addFlashAttribute("success", "Müşteri bilgileri başarıyla güncellendi");
+        } catch (IllegalArgumentException e) {
+            redirectAttributes.addFlashAttribute("error", e.getMessage());
+            return "redirect:/customers";
+        }
         return "redirect:/customers/detail/" + id;
     }
 }

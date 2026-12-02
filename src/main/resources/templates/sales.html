@@ -1,287 +1,252 @@
-<!DOCTYPE html>
+<!doctype html>
 <html xmlns:th="http://www.thymeleaf.org" lang="tr">
-<head>
-  <meta charset="UTF-8">
-  <title>Satış</title>
-  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
-  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" 
-        integrity="sha512-DTOQO9RWCH3ppGqcWaEA1BIZOC6xxalwEsw9c2QQeAIftl+Vegovlnee1c9QX4TctnWMn13TZye+giMm8e2LwA==" 
-        crossorigin="anonymous" referrerpolicy="no-referrer" />
-  <style>
-    .form-section {
-      background-color: #f8f9fa;
-      border-radius: 10px;
-      padding: 20px;
-      margin-bottom: 30px;
-      box-shadow: 0 2px 4px rgba(0,0,0,0.1);
-    }
-    .table-section {
-      background-color: white;
-      border-radius: 10px;
-      padding: 20px;
-      box-shadow: 0 2px 4px rgba(0,0,0,0.1);
-    }
-    .page-title {
-      color: #2c3e50;
-      margin-bottom: 25px;
-      padding-bottom: 10px;
-      border-bottom: 2px solid #3498db;
-    }
-    .total-section {
-      background-color: #e9ecef;
-      padding: 15px;
-      border-radius: 8px;
-      margin-top: 20px;
-      margin-bottom: 20px;
-    }
-    .quantity-input {
-      max-width: 80px;
-    }
-  </style>
+<head th:replace="~{fragments/head :: pageHeadWith('Satış', ~{::style})}">
+    <style>
+        .quantity-input { width: 5.5rem; }
+        .barcode-input { font-size: 1.35rem; letter-spacing: .04em; font-variant-numeric: tabular-nums; }
+        .sale-total { font-size: clamp(1.9rem, 1.4rem + 2vw, 2.6rem); color: var(--app-primary); }
+        @media (min-width: 992px) { .sale-summary { top: 1rem; } }
+    </style>
 </head>
-<body class="bg-light">
-<!-- Navbar -->
+<body>
 <div th:insert="~{fragments/navbar.html :: navbar}"></div>
 
-<div class="container mt-5">
-  <!-- Mesajlar -->
-  <div th:if="${success}" class="alert alert-success alert-dismissible fade show" role="alert">
-    <i class="fas fa-check-circle"></i>
-    <span th:text="${success}"></span>
-    <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
-  </div>
-
-  <div th:if="${error}" class="alert alert-danger alert-dismissible fade show" role="alert">
-    <i class="fas fa-exclamation-circle"></i>
-    <span th:text="${error}"></span>
-    <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
-  </div>
-
-  <!-- Satış Ekleme Formu -->
-  <div class="form-section">
-    <h2 class="page-title">
-      <i class="fas fa-shopping-cart"></i> Yeni Satış
-    </h2>
-    <form th:action="@{/sales}" method="post" class="row g-3">
-      <!-- Barkod Girişi -->
-      <div class="col-md-5">
-        <label for="barcode" class="form-label">
-          <i class="fas fa-barcode"></i> Barkod
-        </label>
-        <input type="text" class="form-control" id="barcode" name="barcode" placeholder="Barkod okutun veya girin" required autofocus 
-               maxlength="13" oninput="checkBarcode(this.value)">
-      </div>
-
-      <!-- Gizli miktar input'u -->
-      <input type="hidden" id="quantity" name="quantity" value="1">
-    </form>
-  </div>
-
-  <hr>
-
-  <!-- Satış Detayları -->
-  <div class="table-section">
-    <h3 class="page-title">
-      <i class="fas fa-shopping-basket"></i> Sepet
-    </h3>
-    <div class="table-responsive">
-      <table class="table table-hover">
-        <thead class="table-light">
-          <tr>
-            <th>#</th>
-            <th>Ürün Adı</th>
-            <th>Barkod</th>
-            <th>Miktar</th>
-            <th>Birim Fiyat</th>
-            <th>Ara Toplam</th>
-            <th>İşlem</th>
-          </tr>
-        </thead>
-        <tbody>
-          <tr th:each="item, iterStat : ${saleItems}">
-            <td th:text="${iterStat.count}"></td>
-            <td th:text="${item.product.name}"></td>
-            <td th:text="${item.product.barcode}"></td>
-            <td>
-              <form th:action="@{/sales/updateQuantity}" method="post" class="d-inline">
-                <input type="hidden" name="barcode" th:value="${item.product.barcode}">
-                <input type="number" class="form-control quantity-input" name="quantity" th:value="${item.quantity}" min="1" onchange="this.form.submit()" autocomplete="off">
-              </form>
-            </td>
-            <td th:text="${item.unitPrice} + ' TL'"></td>
-            <td th:text="${item.subtotal} + ' TL'"></td>
-            <td>
-              <a th:href="@{/sales/item/{barcode}(barcode=${item.product.barcode})}" class="btn btn-danger btn-sm">
-                <i class="fas fa-trash"></i>
-              </a>
-            </td>
-          </tr>
-        </tbody>
-      </table>
+<main class="container mb-5">
+    <!-- Mesajlar -->
+    <div th:if="${success}" class="alert alert-success alert-dismissible fade show mt-3" role="alert">
+        <i class="fas fa-check-circle" aria-hidden="true"></i>
+        <span th:text="${success}"></span>
+        <a th:if="${lastSaleId}" th:href="@{/sales/detail/{id}(id=${lastSaleId})}" class="alert-link ms-2">Satış detayı</a>
+        <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Kapat"></button>
+    </div>
+    <div th:if="${warning}" class="alert alert-warning alert-dismissible fade show mt-3" role="alert">
+        <i class="fas fa-print" aria-hidden="true"></i>
+        <span th:text="${warning}"></span>
+        <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Kapat"></button>
+    </div>
+    <div th:if="${error}" class="alert alert-danger alert-dismissible fade show mt-3" role="alert">
+        <i class="fas fa-exclamation-circle" aria-hidden="true"></i>
+        <span th:text="${error}"></span>
+        <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Kapat"></button>
     </div>
 
-    <!-- Toplam Tutar -->
-    <div class="total-section">
-      <div class="row align-items-center">
-        <div class="col-md-6">
-          <div class="mb-3">
-            <div class="input-group">
-              <span class="input-group-text">İskonto (%)</span>
-              <input type="number" class="form-control" id="discountRate" 
-                     min="0" max="100" value="0" step="1"
-                     onchange="calculateDiscount()">
-            </div>
-          </div>
-          <h4 class="mb-0">
-            <i class="fas fa-calculator"></i> 
-            Alt Toplam: <span class="text-muted" th:text="${total} + ' TL'"></span>
-            <br>
-            <small class="text-danger" id="discountAmount"></small>
-            <br>
-            Genel Toplam: <span class="text-primary" id="finalTotal" th:text="${total} + ' TL'"></span>
-          </h4>
-        </div>
-        <div class="col-md-6 text-end">
-          <button class="btn btn-warning me-2" onclick="resetSale()">
-            <i class="fas fa-trash"></i> Sepeti Temizle
-          </button>
-          
-          <!-- Bakiyeye Aktar Butonu -->
-          <button class="btn btn-info me-2" data-bs-toggle="modal" data-bs-target="#transferToDebtModal">
-            <i class="fas fa-exchange-alt"></i> Bakiyeye Aktar
-          </button>
-          
-          <!-- Satışı tamamla butonu - doğrudan formun içine alıyorum -->
-          <form id="completeSaleForm" th:action="@{/sales/complete}" method="post" class="d-inline">
-            <input type="hidden" id="hiddenDiscountRate" name="discountRate" value="0">
-            <input type="hidden" id="hiddenFinalTotal" name="finalTotal" th:value="${total}">
-            <button type="button" class="btn btn-success" onclick="completeSale()">
-              <i class="fas fa-check"></i> Satışı Tamamla
-            </button>
-          </form>
-        </div>
-      </div>
+    <div class="page-head">
+        <h1><i class="fas fa-cash-register" aria-hidden="true"></i> Satış</h1>
     </div>
-  </div>
 
-  <!-- Bakiyeye Aktarma Modalı -->
-  <div class="modal fade" id="transferToDebtModal">
-    <div class="modal-dialog">
-      <div class="modal-content">
-        <div class="modal-header">
-          <h5 class="modal-title">Bakiyeye Aktar</h5>
-          <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
-        </div>
-        <div class="modal-body">
-          <form th:action="@{/sales/transfer-to-debt}" method="post">
-            <div class="mb-3">
-              <label class="form-label">Müşteri Seçin</label>
-              <select name="customerId" class="form-select" required>
-                <option value="">Müşteri seçin</option>
-                <option th:each="customer : ${customers}"
-                        th:value="${customer.id}"
-                        th:text="${customer.firstName + ' ' + customer.lastName}">
-                </option>
-              </select>
+    <div class="row g-3 align-items-start">
+        <div class="col-12 col-lg-8">
+            <!-- Barkod Girişi -->
+            <form id="barcodeForm" th:action="@{/sales}" method="post" class="card card-body mb-3">
+                <label for="barcode" class="form-label">
+                    <i class="fas fa-barcode" aria-hidden="true"></i> Barkod
+                </label>
+                <input type="text" class="form-control form-control-lg barcode-input" id="barcode" name="barcode"
+                       placeholder="Barkod okutun veya girin" required autofocus autocomplete="off"
+                       maxlength="13" oninput="checkBarcode(this.value)"/>
+                <input type="hidden" id="quantity" name="quantity" value="1"/>
+            </form>
+
+            <!-- Sepet -->
+            <div class="card">
+                <div class="card-header d-flex justify-content-between align-items-center">
+                    <h2 class="h5 mb-0"><i class="fas fa-shopping-basket" aria-hidden="true"></i> Sepet</h2>
+                    <span class="badge text-bg-secondary" th:text="${#lists.size(saleItems)} + ' kalem'">0 kalem</span>
+                </div>
+                <div class="table-responsive">
+                    <table class="table table-hover table-stack mb-0">
+                        <thead>
+                        <tr>
+                            <th class="d-none d-md-table-cell">#</th>
+                            <th>Ürün Adı</th>
+                            <th class="d-none d-md-table-cell">Barkod</th>
+                            <th>Miktar</th>
+                            <th class="text-end">Birim Fiyat</th>
+                            <th class="text-end">Ara Toplam</th>
+                            <th class="text-end"><span class="visually-hidden">İşlem</span></th>
+                        </tr>
+                        </thead>
+                        <tbody>
+                        <tr th:each="item, iterStat : ${saleItems}">
+                            <td class="d-none d-md-table-cell" data-label="#" th:text="${iterStat.count}"></td>
+                            <td class="fw-semibold" data-label="Ürün" th:text="${item.product.name}"></td>
+                            <td class="d-none d-md-table-cell text-muted" data-label="Barkod" th:text="${item.product.barcode}"></td>
+                            <td data-label="Miktar">
+                                <form th:action="@{/sales/updateQuantity}" method="post" class="d-inline">
+                                    <input type="hidden" name="barcode" th:value="${item.product.barcode}"/>
+                                    <input type="number" class="form-control quantity-input" name="quantity"
+                                           th:value="${item.quantity}" min="1" onchange="this.form.submit()"
+                                           autocomplete="off" th:aria-label="${item.product.name} + ' miktarı'"/>
+                                </form>
+                            </td>
+                            <td class="text-end amount" data-label="Birim Fiyat" th:text="${#numbers.formatDecimal(item.unitPrice, 1, 'POINT', 2, 'COMMA')} + ' TL'"></td>
+                            <td class="text-end amount fw-bold" data-label="Ara Toplam" th:text="${#numbers.formatDecimal(item.subtotal, 1, 'POINT', 2, 'COMMA')} + ' TL'"></td>
+                            <td class="text-end cell-actions">
+                                <form th:action="@{/sales/item/{barcode}(barcode=${item.product.barcode})}" method="post" class="d-inline">
+                                    <button type="submit" class="btn btn-outline-danger btn-sm"
+                                            th:aria-label="${item.product.name} + ' sepetten çıkar'" title="Sepetten çıkar">
+                                        <i class="fas fa-trash" aria-hidden="true"></i><span class="d-md-none">Çıkar</span>
+                                    </button>
+                                </form>
+                            </td>
+                        </tr>
+                        <tr th:if="${#lists.isEmpty(saleItems)}" class="empty-row">
+                            <td colspan="7" class="text-center text-muted py-5">
+                                <i class="fas fa-barcode fa-2x mb-2 d-block" aria-hidden="true"></i>
+                                Sepet boş. Ürün eklemek için barkod okutun.
+                            </td>
+                        </tr>
+                        </tbody>
+                    </table>
+                </div>
             </div>
-            <div class="mb-3">
-              <label class="form-label">Vade Tarihi</label>
-              <input type="date" name="dueDate" class="form-control" required
-                     th:value="${#temporals.format(#temporals.createNow().plusMonths(1), 'yyyy-MM-dd')}">
-            </div>
-            <button type="submit" class="btn btn-primary">
-              <i class="fas fa-save"></i> Onayla
-            </button>
-          </form>
         </div>
-      </div>
+
+        <!-- Özet: lg+ yanda sabit, küçük ekranda sepetin altında -->
+        <div class="col-12 col-lg-4">
+            <div class="card card-body sale-summary sticky-lg-top">
+                <div class="d-flex justify-content-between text-muted">
+                    <span>Alt Toplam</span>
+                    <span class="amount" id="subtotal" th:data-value="${total}" th:text="${#numbers.formatDecimal(total, 1, 'POINT', 2, 'COMMA')} + ' TL'"></span>
+                </div>
+                <div class="text-danger text-end small" id="discountAmount"></div>
+                <div class="text-muted mt-2">Genel Toplam</div>
+                <div class="stat-value sale-total amount text-end mb-3" id="finalTotal" th:text="${#numbers.formatDecimal(total, 1, 'POINT', 2, 'COMMA')} + ' TL'"></div>
+
+                <label for="discountRate" class="form-label">İskonto (%)</label>
+                <input type="number" class="form-control mb-3" id="discountRate"
+                       min="0" max="100" value="0" step="1" onchange="calculateDiscount()"/>
+
+                <form id="completeSaleForm" th:action="@{/sales/complete}" method="post" class="mb-3">
+                    <input type="hidden" id="hiddenDiscountRate" name="discountRate" value="0"/>
+                    <button type="button" id="completeSaleButton" class="btn btn-success btn-lg w-100"
+                            onclick="completeSale()" th:disabled="${#lists.isEmpty(saleItems)}">
+                        <i class="fas fa-check" aria-hidden="true"></i> Satışı Tamamla
+                    </button>
+                </form>
+
+                <div class="d-flex flex-wrap gap-2">
+                    <button type="button" class="btn btn-outline-primary flex-fill"
+                            data-bs-toggle="modal" data-bs-target="#transferToDebtModal">
+                        <i class="fas fa-exchange-alt" aria-hidden="true"></i> Veresiyeye Aktar
+                    </button>
+                    <form id="resetSaleForm" th:action="@{/sales/reset}" method="post" class="flex-fill d-flex">
+                        <button type="submit" class="btn btn-outline-warning text-body flex-fill">
+                            <i class="fas fa-trash" aria-hidden="true"></i> Sepeti Temizle
+                        </button>
+                    </form>
+                </div>
+            </div>
+        </div>
     </div>
-  </div>
+</main>
+
+<!-- Veresiyeye Aktarma Modalı -->
+<div class="modal fade" id="transferToDebtModal" tabindex="-1" aria-labelledby="transferToDebtTitle">
+    <div class="modal-dialog modal-dialog-centered modal-fullscreen-sm-down">
+        <form class="modal-content" th:action="@{/sales/transfer-to-debt}" method="post"
+              onsubmit="this.querySelector('button[type=submit]').disabled = true;">
+            <div class="modal-header">
+                <h5 class="modal-title" id="transferToDebtTitle">Veresiyeye Aktar</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Kapat"></button>
+            </div>
+            <div class="modal-body">
+                <label class="form-label" for="debtCustomer">Müşteri</label>
+                <select name="customerId" id="debtCustomer" class="form-select mb-3" required>
+                    <option value="">Müşteri seçin</option>
+                    <option th:each="customer : ${customers}" th:value="${customer.id}"
+                            th:text="${customer.firstName + ' ' + customer.lastName}"></option>
+                </select>
+                <label class="form-label" for="debtDueDate">Vade Tarihi</label>
+                <input type="date" name="dueDate" id="debtDueDate" class="form-control" required
+                       th:value="${#temporals.format(#temporals.createNow().plusMonths(1), 'yyyy-MM-dd')}"/>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Vazgeç</button>
+                <button type="submit" class="btn btn-primary">
+                    <i class="fas fa-save" aria-hidden="true"></i> Onayla
+                </button>
+            </div>
+        </form>
+    </div>
 </div>
 
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
 <script>
-  // Sayısal alanlar için doğrulama
-  document.querySelectorAll('input[type="number"]').forEach(input => {
-    input.addEventListener('input', function (event) {
-      // Sayısal olmayan karakterleri kaldır
-      this.value = this.value.replace(/[^0-9]/g, '');
+    const barcodeInput = document.getElementById("barcode");
 
-      // Min değerinden küçükse, min değerine ayarla
-      if (this.value < this.min) {
-        this.value = this.min;
-      }
+    // Sayısal alanlar için doğrulama
+    document.querySelectorAll('input[type="number"]').forEach((input) => {
+        input.addEventListener("input", function () {
+            // Sayısal olmayan karakterleri kaldır
+            this.value = this.value.replace(/[^0-9]/g, "");
+            // Min değerinden küçükse, min değerine ayarla
+            if (this.value < this.min) {
+                this.value = this.min;
+            }
+        });
     });
-  });
 
-  function checkBarcode(barcode) {
-    if (barcode.length === 13) {
-      // Barkod 13 haneye ulaştığında formu otomatik gönder
-      document.querySelector('form').submit();
+    function checkBarcode(barcode) {
+        if (barcode.length === 13) {
+            // Barkod 13 haneye ulaştığında formu otomatik gönder
+            document.getElementById("barcodeForm").submit();
+        }
     }
-  }
 
-  // Form gönderildikten sonra barkod alanını yeniden odakla
-  document.querySelector('form').addEventListener('submit', function () {
-    setTimeout(() => {
-      document.getElementById('barcode').value = ''; // Barkod alanını temizle
-      document.getElementById('barcode').focus();
-    }, 100);
-  });
+    // Form gönderildikten sonra barkod alanını yeniden odakla
+    document.getElementById("barcodeForm").addEventListener("submit", function () {
+        setTimeout(() => {
+            barcodeInput.value = "";
+            barcodeInput.focus();
+        }, 100);
+    });
 
-  function calculateDiscount() {
-    // Alt toplam değerini th:text ile set edilen orijinal değerden al
-    const subtotal = parseFloat(document.querySelector('.text-muted').textContent);
-    const discountRate = parseFloat(document.getElementById('discountRate').value) || 0;
-    
-    if (discountRate < 0 || discountRate > 100) {
-        alert('İskonto oranı 0-100 arasında olmalıdır!');
-        document.getElementById('discountRate').value = 0;
-        discountRate = 0;
+    // Modal kapanınca okuyucu tekrar barkod alanına yazsın
+    document.getElementById("transferToDebtModal")
+        .addEventListener("hidden.bs.modal", () => barcodeInput.focus());
+
+    function calculateDiscount() {
+        const subtotal = parseFloat(document.getElementById("subtotal").dataset.value) || 0;
+        const tl = n => n.toLocaleString('tr-TR', {minimumFractionDigits: 2, maximumFractionDigits: 2}) + ' TL';
+        let discountRate = parseFloat(document.getElementById("discountRate").value) || 0;
+
+        if (discountRate < 0 || discountRate > 100) {
+            alert("İskonto oranı 0-100 arasında olmalıdır!");
+            document.getElementById("discountRate").value = 0;
+            discountRate = 0;
+        }
+
+        // İskonto 0 ise genel toplamı alt toplama eşitle
+        if (discountRate === 0) {
+            document.getElementById("discountAmount").textContent = "";
+            document.getElementById("finalTotal").textContent = tl(subtotal);
+            document.getElementById("hiddenDiscountRate").value = 0;
+            return;
+        }
+
+        const discountAmount = (subtotal * discountRate) / 100;
+        const finalTotal = subtotal - discountAmount;
+
+        document.getElementById("discountAmount").textContent =
+            `İskonto: -${tl(discountAmount)} (%${discountRate})`;
+        document.getElementById("finalTotal").textContent = tl(finalTotal);
+
+        // Hidden input'u güncelle (tutar sunucuda hesaplanır)
+        document.getElementById("hiddenDiscountRate").value = discountRate;
     }
-    
-    // İskonto 0 ise genel toplamı alt toplama eşitle
-    if (discountRate === 0) {
-        document.getElementById('discountAmount').textContent = '';
-        document.getElementById('finalTotal').textContent = `${subtotal.toFixed(2)} TL`;
-        document.getElementById('hiddenDiscountRate').value = 0;
-        document.getElementById('hiddenFinalTotal').value = subtotal;
-        return;
-    }
-    
-    const discountAmount = (subtotal * discountRate) / 100;
-    const finalTotal = subtotal - discountAmount;
-    
-    document.getElementById('discountAmount').textContent = 
-        `İskonto: -${discountAmount.toFixed(2)} TL (${discountRate}%)`;
-    document.getElementById('finalTotal').textContent = `${finalTotal.toFixed(2)} TL`;
-    
-    // Hidden input'ları güncelle
-    document.getElementById('hiddenDiscountRate').value = discountRate;
-    document.getElementById('hiddenFinalTotal').value = finalTotal;
-  }
 
-  function completeSale() {
-    const discountRate = parseFloat(document.getElementById('discountRate').value) || 0;
-    let finalTotal = parseFloat(document.getElementById('finalTotal').textContent);
-    
-    // Eğer finalTotal'da " TL" var ise temizleyelim
-    if (isNaN(finalTotal)) {
-      const finalTotalText = document.getElementById('finalTotal').textContent;
-      finalTotal = parseFloat(finalTotalText.replace(" TL", "").replace(",", "."));
-    }
-    
-    // Hidden input değerlerini güncelle
-    document.getElementById('hiddenDiscountRate').value = discountRate;
-    document.getElementById('hiddenFinalTotal').value = finalTotal;
-    
-    // Formu gönder
-    document.getElementById('completeSaleForm').submit();
-  }
+    function completeSale() {
+        const button = document.getElementById("completeSaleButton");
+        if (button.disabled) return; // çift tıklamayı engelle
+        button.disabled = true;
 
-  function resetSale() {
-    window.location.href = '/sales/reset';
-  }
+        const discountRate = parseFloat(document.getElementById("discountRate").value) || 0;
+        // Yalnızca iskonto oranı gönderilir; tutarı sunucu hesaplar
+        document.getElementById("hiddenDiscountRate").value = Math.min(100, Math.max(0, discountRate));
+
+        document.getElementById("completeSaleForm").submit();
+    }
 </script>
 </body>
 </html>

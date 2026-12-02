@@ -1,6 +1,7 @@
 package com.halilsahin.stockautomation.service;
 
 import com.halilsahin.stockautomation.entity.Product;
+import com.halilsahin.stockautomation.entity.Sale;
 import com.halilsahin.stockautomation.entity.SaleItem;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -8,6 +9,8 @@ import org.springframework.boot.test.context.SpringBootTest;
 
 import java.math.BigDecimal;
 import java.util.*;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
 
 @SpringBootTest
 public class SaleServiceIntegrationTest {
@@ -48,17 +51,17 @@ public class SaleServiceIntegrationTest {
             items.add(item);
         }
 
-        double total = items.stream().mapToDouble(i -> i.getSubtotal().doubleValue()).sum();
-        double discountRate = 0;
-        double finalTotal = total;
+        BigDecimal total = items.stream().map(SaleItem::getSubtotal).reduce(BigDecimal.ZERO, BigDecimal::add);
 
-        saleService.completeSale(items, total, discountRate, finalTotal);
+        Sale sale = saleService.completeSale(items, BigDecimal.ZERO);
+        assertEquals(0, total.compareTo(sale.getFinalTotal()));
+        assertEquals(40, sale.getSaleItems().size());
 
         // Stok kontrolü
         for (SaleItem item : items) {
             Product p = productService.findByBarcode(item.getProduct().getBarcode());
             int beklenenStok = (item.getQuantity() + 10) - item.getQuantity();
-            assert p.getStock() == beklenenStok : "Stok hatası! Barkod: " + p.getBarcode();
+            assertEquals(beklenenStok, p.getStock(), "Stok hatası! Barkod: " + p.getBarcode());
         }
     }
 } 

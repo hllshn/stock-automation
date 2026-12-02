@@ -19,7 +19,11 @@ public class SecurityConfig {
         String salesPath = bundle.getString("sales.path");
         http
                 .authorizeHttpRequests(auth -> auth
-                        .requestMatchers( "/", "/css/**", "/js/**", "/images/**","/products/get-product-by-barcode").permitAll()
+                        // Login/navbar logoları herkese açık; /images altındaki eski müşteri belgeleri (fatura/çek)
+                        // statik olarak sunulmaz, sadece /debts/document/{id} (giriş gerekli) üzerinden okunur.
+                        .requestMatchers("/images/splash.png", "/images/splash.svg").permitAll()
+                        .requestMatchers("/images/**").denyAll()
+                        .requestMatchers( "/", "/css/**", "/js/**", "/error", "/products/get-product-by-barcode").permitAll()
                         .requestMatchers(loginPath).permitAll()
                         .requestMatchers(salesPath).authenticated()
                         .anyRequest().authenticated()

@@ -43,8 +43,6 @@ public class StockReportController {
         double totalSaleValue = productService.calculateTotalSaleValue();
         double potentialProfit = totalSaleValue - totalPurchaseValue;
         
-        // Ürün listesi
-        List<Product> products = productService.findAllByOrderByStockDesc();
         List<Product> criticalProducts = productService.findCriticalStockProducts();
         List<Product> mostValuableProducts = productService.findAllByStockValue()
                 .stream().limit(5).collect(Collectors.toList());

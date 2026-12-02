@@ -3,53 +3,45 @@ package com.halilsahin.stockautomation.service;
 import com.halilsahin.stockautomation.entity.Customer;
 import com.halilsahin.stockautomation.enums.TransactionType;
 import com.halilsahin.stockautomation.repository.CustomerRepository;
-import com.halilsahin.stockautomation.transaction.TransactionContext;
-import com.halilsahin.stockautomation.transaction.TransactionHandler;
-import com.halilsahin.stockautomation.transaction.TransactionHandlerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
-import java.time.LocalDateTime;
 import java.util.List;
-import java.util.Map;
 import java.util.stream.Collectors;
 
 @Service
+@Transactional
 public class CustomerService {
 
     private final CustomerRepository customerRepository;
-    private final TransactionHandlerFactory transactionHandlerFactory;
+    private final TransactionService transactionService;
 
     @Autowired
-    public CustomerService(CustomerRepository customerRepository, 
-                         TransactionHandlerFactory transactionHandlerFactory) {
+    public CustomerService(CustomerRepository customerRepository, TransactionService transactionService) {
         this.customerRepository = customerRepository;
-        this.transactionHandlerFactory = transactionHandlerFactory;
+        this.transactionService = transactionService;
     }
 
     public Customer save(Customer customer) {
         boolean isNewCustomer = customer.getId() == null;
         Customer savedCustomer = customerRepository.save(customer);
-        
-        // Transaction context oluştur
-        TransactionContext context = TransactionContext.builder()
-            .relatedEntity("Customer")
-            .amount(0.0) // Müşteri işlemlerinde tutar yok
-            .date(LocalDateTime.now())
-            .additionalData(Map.of(
-                "customer", savedCustomer,
-                "transactionType", isNewCustomer ? TransactionType.CUSTOMER_ADD : TransactionType.CUSTOMER_UPDATE
-            ))
-            .build();
-
-        // İlgili handler'ı bul ve işlemi gerçekleştir
-        TransactionHandler handler = transactionHandlerFactory.getHandler(
-            isNewCustomer ? TransactionType.CUSTOMER_ADD : TransactionType.CUSTOMER_UPDATE
-        );
-        handler.handleTransaction(context);
+        transactionService.recordCustomer(savedCustomer, isNewCustomer ? TransactionType.CUSTOMER_ADD : TransactionType.CUSTOMER_UPDATE);
 
         return savedCustomer;
+    }
+
+    // Düzenleme formu: mevcut kaydı yükle, sadece formdaki alanları kopyala (kayıt tarihi, notlar, bakiyeler korunur)
+    public Customer update(Long id, Customer form) {
+        Customer existing = customerRepository.findById(id)
+            .orElseThrow(() -> new IllegalArgumentException("Müşteri bulunamadı: " + id));
+        existing.setFirstName(form.getFirstName());
+        existing.setLastName(form.getLastName());
+        existing.setPhoneNumber(form.getPhoneNumber());
+        existing.setEmail(form.getEmail());
+        existing.setAddress(form.getAddress());
+        return save(existing);
     }
 
     public List<Customer> getAllCustomers() {

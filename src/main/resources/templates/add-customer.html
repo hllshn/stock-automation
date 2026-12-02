@@ -1,141 +1,76 @@
 <!DOCTYPE html>
 <html xmlns:th="http://www.thymeleaf.org" lang="tr">
-<head>
-    <title>Yeni Müşteri Ekle</title>
-    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
-    <style>
-        .form-section {
-            background-color: #f8f9fa;
-            border-radius: 10px;
-            padding: 20px;
-            margin-bottom: 30px;
-            box-shadow: 0 2px 4px rgba(0,0,0,0.1);
-        }
-        .page-title {
-            color: #2c3e50;
-            margin-bottom: 25px;
-            padding-bottom: 10px;
-            border-bottom: 2px solid #3498db;
-        }
-        .form-group {
-            margin-bottom: 1.2rem;
-        }
-        .form-label {
-            font-weight: 500;
-            margin-bottom: 0.5rem;
-            color: #2c3e50;
-        }
-        .form-control {
-            border-radius: 6px;
-            border: 1px solid #ced4da;
-            padding: 0.6rem 1rem;
-            transition: all 0.3s ease;
-        }
-        .form-control:focus {
-            border-color: #3498db;
-            box-shadow: 0 0 0 0.2rem rgba(52,152,219,0.25);
-        }
-        textarea.form-control {
-            min-height: 100px;
-        }
-    </style>
-</head>
-<body class="bg-light">
+<head th:replace="~{fragments/head :: pageHead('Yeni Müşteri Ekle')}"></head>
+<body>
 <div th:insert="~{fragments/navbar.html :: navbar}"></div>
 
-<div class="container mt-5">
-    <div class="form-section">
-        <h2 class="page-title text-center">
-            <i class="fas fa-user-plus"></i> Yeni Müşteri Ekle
-        </h2>
-        
-        <form th:action="@{/customers/save}" method="post" class="row g-3">
-            <div class="col-md-6">
-                <div class="form-group">
-                    <label for="firstName" class="form-label">
-                        <i class="fas fa-user"></i> Ad
-                    </label>
-                    <input type="text" class="form-control" id="firstName" name="firstName" 
-                           required oninput="this.value = this.value.toUpperCase()"
-                           placeholder="Müşteri adını girin">
-                </div>
+<main class="container mb-5">
+    <div th:if="${error}" class="alert alert-danger" role="alert">
+        <i class="fas fa-exclamation-circle" aria-hidden="true"></i>
+        <span th:text="${error}"></span>
+    </div>
+    <div th:if="${success}" class="alert alert-success" role="status">
+        <i class="fas fa-check-circle" aria-hidden="true"></i>
+        <span th:text="${success}"></span>
+    </div>
+
+    <div class="page-head">
+        <h1><i class="fas fa-user-plus" aria-hidden="true"></i> Yeni Müşteri Ekle</h1>
+    </div>
+
+    <div class="card">
+        <form th:action="@{/customers/save}" method="post" class="card-body row g-3">
+            <div class="col-12 col-md-6">
+                <label for="firstName" class="form-label">Ad</label>
+                <input type="text" class="form-control" id="firstName" name="firstName" autocomplete="given-name"
+                       required oninput="this.value = this.value.toUpperCase()"
+                       placeholder="Müşteri adını girin">
             </div>
 
-            <div class="col-md-6">
-                <div class="form-group">
-                    <label for="lastName" class="form-label">
-                        <i class="fas fa-user"></i> Soyad
-                    </label>
-                    <input type="text" class="form-control" id="lastName" name="lastName" 
-                           required oninput="this.value = this.value.toUpperCase()"
-                           placeholder="Müşteri soyadını girin">
-                </div>
+            <div class="col-12 col-md-6">
+                <label for="lastName" class="form-label">Soyad</label>
+                <input type="text" class="form-control" id="lastName" name="lastName" autocomplete="family-name"
+                       required oninput="this.value = this.value.toUpperCase()"
+                       placeholder="Müşteri soyadını girin">
             </div>
 
-            <div class="col-md-6">
-                <div class="form-group">
-                    <label for="phoneNumber" class="form-label">
-                        <i class="fas fa-phone"></i> Telefon
-                    </label>
-                    <input type="tel" class="form-control" id="phoneNumber" name="phoneNumber" 
-                           required placeholder="05XX XXX XX XX">
-                </div>
+            <div class="col-12 col-md-6">
+                <label for="phoneNumber" class="form-label">Telefon</label>
+                <input type="tel" class="form-control" id="phoneNumber" name="phoneNumber" inputmode="tel"
+                       required placeholder="05XX XXX XX XX">
             </div>
 
-            <div class="col-md-6">
-                <div class="form-group">
-                    <label for="email" class="form-label">
-                        <i class="fas fa-envelope"></i> E-mail
-                    </label>
-                    <input type="email" class="form-control" id="email" name="email" 
-                           placeholder="ornek@email.com">
-                </div>
+            <div class="col-12 col-md-6">
+                <label for="email" class="form-label">E-posta <span class="text-muted fw-normal">(isteğe bağlı)</span></label>
+                <input type="email" class="form-control" id="email" name="email"
+                       placeholder="ornek@email.com">
             </div>
 
             <div class="col-12">
-                <div class="form-group">
-                    <label for="address" class="form-label">
-                        <i class="fas fa-map-marker-alt"></i> Adres
-                    </label>
-                    <input type="text" class="form-control" id="address" name="address" 
-                           required oninput="this.value = this.value.toUpperCase()"
-                           placeholder="Tam adres bilgisi">
-                </div>
+                <label for="address" class="form-label">Adres</label>
+                <input type="text" class="form-control" id="address" name="address"
+                       required oninput="this.value = this.value.toUpperCase()"
+                       placeholder="Tam adres bilgisi">
             </div>
 
             <div class="col-12">
-                <div class="form-group">
-                    <label for="notes" class="form-label">
-                        <i class="fas fa-sticky-note"></i> Notlar
-                    </label>
-                    <textarea class="form-control" id="notes" name="notes" 
-                             oninput="this.value = this.value.toUpperCase()"
-                             placeholder="Müşteri ile ilgili ekstra notlar..."></textarea>
-                </div>
+                <label for="notes" class="form-label">Notlar <span class="text-muted fw-normal">(isteğe bağlı)</span></label>
+                <textarea class="form-control" id="notes" name="notes" rows="3"
+                          oninput="this.value = this.value.toUpperCase()"
+                          placeholder="Müşteri ile ilgili ekstra notlar..."></textarea>
             </div>
 
-            <div class="col-12 text-center mt-4">
+            <div class="col-12 d-flex flex-wrap gap-2 pt-2">
                 <button type="submit" class="btn btn-success btn-lg">
-                    <i class="fas fa-save"></i> Müşteri Ekle
+                    <i class="fas fa-save" aria-hidden="true"></i> Müşteri Ekle
                 </button>
-                <a href="/customers" class="btn btn-secondary btn-lg ms-2">
-                    <i class="fas fa-arrow-left"></i> Geri Dön
+                <a href="/customers" class="btn btn-outline-secondary btn-lg">
+                    <i class="fas fa-arrow-left" aria-hidden="true"></i> Geri Dön
                 </a>
             </div>
         </form>
     </div>
-
-    <!-- Hata veya Başarı Mesajları -->
-    <div th:if="${error}" class="alert alert-danger mt-3" role="alert">
-        <i class="fas fa-exclamation-circle"></i>
-        <span th:text="${error}"></span>
-    </div>
-    <div th:if="${success}" class="alert alert-success mt-3" role="alert">
-        <i class="fas fa-check-circle"></i>
-        <span th:text="${success}"></span>
-    </div>
-</div>
+</main>
 
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
 <script>

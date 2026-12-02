@@ -3,8 +3,6 @@ package com.halilsahin.stockautomation.controller;
 import com.halilsahin.stockautomation.entity.Transaction;
 import com.halilsahin.stockautomation.enums.TransactionType;
 import com.halilsahin.stockautomation.service.DebtService;
-import com.halilsahin.stockautomation.service.ProductService;
-import com.halilsahin.stockautomation.service.SaleService;
 import com.halilsahin.stockautomation.service.TransactionService;
 
 import org.springframework.beans.factory.annotation.Autowired;
@@ -13,14 +11,12 @@ import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
-import org.springframework.web.bind.annotation.ResponseBody;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.YearMonth;
 import java.time.format.DateTimeFormatter;
-import java.time.temporal.ChronoUnit;
 import java.util.*;
 import java.util.stream.Collectors;
 
@@ -29,18 +25,12 @@ import java.util.stream.Collectors;
 public class StatisticsController {
 
     private final TransactionService transactionService;
-    private final ProductService productService;
-    private final SaleService saleService;
     private final DebtService debtService;
 
     @Autowired
     public StatisticsController(TransactionService transactionService, 
-                               ProductService productService,
-                               SaleService saleService,
                                DebtService debtService) {
         this.transactionService = transactionService;
-        this.productService = productService;
-        this.saleService = saleService;
         this.debtService = debtService;
     }
 
@@ -93,17 +83,6 @@ public class StatisticsController {
         return "statistics";
     }
     
-    @GetMapping("/api/chart-data")
-    @ResponseBody
-    public Map<String, Object> getChartData(
-            @RequestParam(required = false) String startDate,
-            @RequestParam(required = false) String endDate) {
-            
-        LocalDate start = startDate != null ? LocalDate.parse(startDate) : LocalDate.now().minusMonths(6);
-        LocalDate end = endDate != null ? LocalDate.parse(endDate) : LocalDate.now();
-        
-        return prepareChartData(start, end);
-    }
     
     private Map<String, Object> calculateStatistics(LocalDate start, LocalDate end) {
         Map<String, Object> stats = new HashMap<>();
@@ -225,24 +204,8 @@ public class StatisticsController {
                 Collectors.counting()
             ));
         
-        // Ürün kategorilerine göre satış grafiği (örnek olarak en çok satılan 5 ürün)
-        Map<String, Double> salesByProduct = transactions.stream()
-            .filter(t -> t.getType() == TransactionType.SALE && t.getProduct() != null)
-            .collect(Collectors.groupingBy(
-                t -> t.getProduct().getName(),
-                Collectors.summingDouble(t -> t.getAmount().doubleValue())
-            ));
-            
-        // En çok satılan 5 ürünü al
-        List<Map.Entry<String, Double>> topProducts = salesByProduct.entrySet().stream()
-            .sorted(Map.Entry.<String, Double>comparingByValue().reversed())
-            .limit(5)
-            .collect(Collectors.toList());
-            
-        Map<String, Double> topProductsMap = new LinkedHashMap<>();
-        for (Map.Entry<String, Double> entry : topProducts) {
-            topProductsMap.put(entry.getKey(), entry.getValue());
-        }
+        // En çok satılan 5 ürün (satış kalemlerinden)
+        Map<String, BigDecimal> topProductsMap = transactionService.findTopProducts(startDateTime, endDateTime, 5);
         
         // Günlük satış trendi - son 30 gün
         Map<String, Double> dailySales = new LinkedHashMap<>();

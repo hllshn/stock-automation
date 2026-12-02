@@ -1,41 +1,58 @@
 package com.halilsahin.stockautomation.controller;
 
 import com.halilsahin.stockautomation.constants.Constants;
-import com.halilsahin.stockautomation.entity.Debt;
 import com.halilsahin.stockautomation.entity.Sale;
 import com.halilsahin.stockautomation.entity.SaleItem;
-import com.halilsahin.stockautomation.enums.DebtDirection;
-import com.halilsahin.stockautomation.enums.DebtType;
+import com.halilsahin.stockautomation.printing.PrinterService;
+import com.halilsahin.stockautomation.printing.ReceiptData;
 import com.halilsahin.stockautomation.service.CustomerService;
-import com.halilsahin.stockautomation.service.DebtService;
 import com.halilsahin.stockautomation.service.SaleService;
+import jakarta.servlet.http.HttpSession;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
 import java.math.BigDecimal;
-import java.time.LocalDateTime;
+import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
 
 @Controller
 @RequestMapping("/sales")
 public class SalesController {
+    private static final String CART = "saleCart";
+
     private final SaleService saleService;
     private final CustomerService customerService;
-    private final DebtService debtService;
-    private List<SaleItem> saleItems = new ArrayList<>();
-    private BigDecimal total = BigDecimal.ZERO;
+    private final PrinterService printerService;
 
     @Autowired
-    public SalesController(SaleService saleService, 
+    public SalesController(SaleService saleService,
                          CustomerService customerService,
-                         DebtService debtService) {
+                         PrinterService printerService) {
         this.saleService = saleService;
         this.customerService = customerService;
-        this.debtService = debtService;
+        this.printerService = printerService;
+    }
+
+    // Sepet her kullanıcı oturumuna özeldir (singleton controller alanı değil)
+    @SuppressWarnings("unchecked")
+    private List<SaleItem> cart(HttpSession session) {
+        List<SaleItem> cart = (List<SaleItem>) session.getAttribute(CART);
+        if (cart == null) {
+            cart = new ArrayList<>();
+            session.setAttribute(CART, cart);
+        }
+        return cart;
+    }
+
+    private BigDecimal total(List<SaleItem> cart) {
+        return cart.stream()
+            .map(SaleItem::getSubtotal)
+            .reduce(BigDecimal.ZERO, BigDecimal::add);
     }
 
     @GetMapping("/detail/{id}")
@@ -50,143 +67,124 @@ public class SalesController {
 
     // Satış Sayfasını Görüntüleme
     @GetMapping
-    public String showSalesPage(Model model) {
-        model.addAttribute(Constants.SALE_ITEMS, saleItems);
-        model.addAttribute(Constants.TOTAL, total);
+    public String showSalesPage(HttpSession session, Model model) {
+        List<SaleItem> cart = cart(session);
+        model.addAttribute(Constants.SALE_ITEMS, cart);
+        model.addAttribute(Constants.TOTAL, total(cart));
         model.addAttribute("customers", customerService.getAllCustomers());
         return Constants.SALES;
     }
 
     // Sepete Ürün Ekleme
     @PostMapping
-    public String addItemToSale(@RequestParam String barcode, @RequestParam int quantity, RedirectAttributes redirectAttributes) {
-        try {
-            SaleItem saleItem = saleService.addItemToSale(barcode, quantity, saleItems);
-            
-            // Eğer yeni ürün eklendiyse listenin başına ekle, varsa en üste taşı
-            if (!saleItems.contains(saleItem)) {
-                saleItems.add(0, saleItem);
-            } else {
-                saleItems.remove(saleItem);
-                saleItems.add(0, saleItem);
+    public String addItemToSale(@RequestParam String barcode, @RequestParam int quantity,
+                                HttpSession session, RedirectAttributes redirectAttributes) {
+        List<SaleItem> cart = cart(session);
+        synchronized (cart) {
+            try {
+                SaleItem saleItem = saleService.addItemToSale(barcode, quantity, cart);
+                // Yeni ya da mevcut ürünü listenin en üstüne taşı
+                cart.remove(saleItem);
+                cart.add(0, saleItem);
+            } catch (Exception e) {
+                redirectAttributes.addFlashAttribute("error", e.getMessage());
             }
-            
-            // Toplam tutarı yeniden hesapla
-            total = saleItems.stream()
-                .map(SaleItem::getSubtotal)
-                .reduce(BigDecimal.ZERO, BigDecimal::add);
-            
-        } catch (Exception e) {
-            redirectAttributes.addFlashAttribute("error", e.getMessage());
-            return "redirect:/sales";
         }
-
         return "redirect:/sales";
     }
 
     @PostMapping("/updateQuantity")
-    public String updateQuantity(@RequestParam String barcode, @RequestParam int quantity, RedirectAttributes redirectAttributes) {
-        try {
-            saleService.updateItemQuantity(barcode, quantity, saleItems);
-            
-            // Toplam tutarı yeniden hesapla
-            total = saleItems.stream()
-                .map(SaleItem::getSubtotal)
-                .reduce(BigDecimal.ZERO, BigDecimal::add);
-            
-        } catch (Exception e) {
-            redirectAttributes.addFlashAttribute("error", e.getMessage());
-            return "redirect:/sales";
+    public String updateQuantity(@RequestParam String barcode, @RequestParam int quantity,
+                                 HttpSession session, RedirectAttributes redirectAttributes) {
+        List<SaleItem> cart = cart(session);
+        synchronized (cart) {
+            try {
+                saleService.updateItemQuantity(barcode, quantity, cart);
+            } catch (Exception e) {
+                redirectAttributes.addFlashAttribute("error", e.getMessage());
+            }
         }
-
         return "redirect:/sales";
     }
 
-    @GetMapping("/item/{barcode}")
-    public String removeItemFromSale(@PathVariable String barcode, Model model) {
-        // Listeden ilgili ürünü bul ve çıkar
-        SaleItem saleItem = saleItems.stream()
-                .filter(item -> item.getProduct().getBarcode().equals(barcode))
-                .findFirst()
-                .orElseThrow(() -> new IllegalArgumentException("Ürün bulunamadı: " + barcode));
-
-        total = total.subtract(saleItem.getSubtotal()); // Toplam tutarı güncelle
-        saleItems.remove(saleItem); // Ürünü listeden çıkar
-
-        // Görünümü güncelle
-        model.addAttribute(Constants.SALE_ITEMS, saleItems);
-        model.addAttribute(Constants.TOTAL, total);
+    @PostMapping("/item/{barcode}")
+    public String removeItemFromSale(@PathVariable String barcode, HttpSession session) {
+        List<SaleItem> cart = cart(session);
+        synchronized (cart) {
+            cart.removeIf(item -> item.getProduct().getBarcode().equals(barcode));
+        }
         return "redirect:/sales";
     }
 
-    // Satışı Tamamlama
+    // Satışı Tamamlama: tutar sunucuda hesaplanır, istemciden yalnızca iskonto oranı alınır
     @PostMapping("/complete")
     public String completeSale(
-            @RequestParam(defaultValue = "0") double discountRate,
-            @RequestParam double finalTotal,
+            @RequestParam(defaultValue = "0") BigDecimal discountRate,
+            HttpSession session,
             RedirectAttributes redirectAttributes) {
-        try {
-            saleService.completeSale(saleItems, total.doubleValue(), discountRate, finalTotal);
-            saleItems.clear();
-            total = BigDecimal.ZERO;
-        } catch (Exception e) {
-            redirectAttributes.addFlashAttribute("error", "Satış tamamlanamadı: " + e.getMessage());
-            return "redirect:/sales";
+        List<SaleItem> cart = cart(session);
+        synchronized (cart) {
+            try {
+                Sale sale = saleService.completeSale(cart, discountRate);
+                cart.clear();
+                redirectAttributes.addFlashAttribute("lastSaleId", sale.getId());
+                redirectAttributes.addFlashAttribute("success", "Satış tamamlandı. Tutar: " + sale.getFinalTotal() + " TL");
+                printReceipt(sale, redirectAttributes);
+            } catch (Exception e) {
+                redirectAttributes.addFlashAttribute("error", "Satış tamamlanamadı: " + e.getMessage());
+            }
         }
-
         return "redirect:/sales";
+    }
+
+    @PostMapping("/detail/{id}/print-receipt")
+    public String reprintReceipt(@PathVariable Long id, RedirectAttributes redirectAttributes) {
+        Sale sale = saleService.findById(id);
+        if (sale == null) {
+            return "redirect:/transactions";
+        }
+        if (printReceipt(sale, redirectAttributes)) {
+            redirectAttributes.addFlashAttribute("success", "Fiş yazdırıldı.");
+        }
+        return "redirect:/sales/detail/" + id;
+    }
+
+    // Yazıcı hatası satışı asla geri almaz; sadece uyarı gösterilir
+    private boolean printReceipt(Sale sale, RedirectAttributes redirectAttributes) {
+        try {
+            printerService.printReceipt(ReceiptData.from(sale, printerService.getShopName()));
+            return true;
+        } catch (Exception e) {
+            redirectAttributes.addFlashAttribute("warning", "Fiş yazdırılamadı: " + e.getMessage());
+            return false;
+        }
     }
 
     // Sepeti Temizleme
-    @GetMapping("/reset")
-    public String resetSale() {
-        saleItems.clear();
-        total = BigDecimal.ZERO;
+    @PostMapping("/reset")
+    public String resetSale(HttpSession session) {
+        List<SaleItem> cart = cart(session);
+        synchronized (cart) {
+            cart.clear();
+        }
         return "redirect:/sales";
     }
 
     @PostMapping("/transfer-to-debt")
-    public String transferToDebt(@RequestParam Long customerId, Model model) {
-        try {
-            // Mevcut sepetteki ürünleri al
-            List<SaleItem> saleItems = this.saleItems;
-            if (saleItems.isEmpty()) {
-                model.addAttribute("error", "Sepet boş!");
-                return Constants.SALES;
+    public String transferToDebt(@RequestParam Long customerId,
+                                 @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate dueDate,
+                                 HttpSession session,
+                                 RedirectAttributes redirectAttributes) {
+        List<SaleItem> cart = cart(session);
+        synchronized (cart) {
+            try {
+                saleService.transferToDebt(cart, customerId, dueDate);
+                cart.clear();
+                redirectAttributes.addFlashAttribute("success", "Sepet müşteri bakiyesine aktarıldı.");
+            } catch (Exception e) {
+                redirectAttributes.addFlashAttribute("error", "İşlem başarısız: " + e.getMessage());
             }
-
-            // Yeni borç kaydı oluştur
-            Debt debt = new Debt();
-            debt.setCustomer(customerService.findCustomerById(customerId));
-            debt.setDebtType(DebtType.PRODUCT);
-            debt.setDirection(DebtDirection.RECEIVABLE);
-            debt.setDueDate(LocalDateTime.now().plusMonths(1)); // Varsayılan 1 ay vade
-            debt.setPaid(false);
-            debt.setCreatedAt(LocalDateTime.now());
-
-            // Sepetteki her ürün için DebtProduct oluştur
-            for (SaleItem item : saleItems) {
-                debt.addProduct(
-                    item.getProduct(),
-                    item.getQuantity(),
-                    item.getUnitPrice()
-                );
-            }
-
-            // Borcu kaydet
-            debtService.addDebt(debt);
-
-            // Sepeti temizle
-            this.saleItems.clear();
-            this.total = BigDecimal.ZERO;
-
-            model.addAttribute("success", "Sepet müşteri bakiyesine aktarıldı.");
-            
-        } catch (Exception e) {
-            model.addAttribute("error", "İşlem başarısız: " + e.getMessage());
         }
-
         return "redirect:/sales";
     }
 }
-

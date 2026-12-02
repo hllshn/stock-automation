@@ -1,233 +1,159 @@
 <!DOCTYPE html>
 <html xmlns:th="http://www.thymeleaf.org" lang="tr">
-<head>
-  <title>İstatistikler</title>
-  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
-  <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
-  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<head th:replace="~{fragments/head :: pageHeadWith('İstatistikler', ~{::style})}">
   <style>
-    .stat-card {
-      background: white;
-      border-radius: 10px;
-      padding: 20px;
-      margin-bottom: 20px;
-      box-shadow: 0 4px 8px rgba(0,0,0,0.1);
-      transition: transform 0.3s;
-    }
-    .stat-card:hover {
-      transform: translateY(-5px);
-      box-shadow: 0 8px 16px rgba(0,0,0,0.1);
-    }
-    .chart-container {
-      position: relative;
-      margin: auto;
-      height: 300px;
-      width: 100%;
-    }
-    .stat-value {
-      font-size: 2.5rem;
-      font-weight: 700;
-      margin-bottom: 5px;
-    }
-    .stat-title {
-      font-size: 1rem;
-      color: #6c757d;
-      margin-bottom: 0;
-    }
-    .stat-icon {
-      font-size: 2.5rem;
-      opacity: 0.2;
-      position: absolute;
-      right: 20px;
-      top: 20px;
-    }
-    .growth-indicator {
-      font-size: 0.9rem;
-      padding: 2px 8px;
-      border-radius: 20px;
-      margin-left: 10px;
-    }
-    .growth-positive {
-      background-color: rgba(40, 167, 69, 0.1);
-      color: #28a745;
-    }
-    .growth-negative {
-      background-color: rgba(220, 53, 69, 0.1);
-      color: #dc3545;
-    }
-    .filter-section {
-      background: #f8f9fa;
-      border-radius: 10px;
-      padding: 15px;
-      margin-bottom: 20px;
-    }
+    .chart-container { position: relative; height: 300px; width: 100%; }
+    @media (max-width: 575.98px) { .chart-container { height: 260px; } .chart-container.chart-tall { height: 380px; } }
+    .growth-indicator { font-size: .9rem; padding: 2px 8px; border-radius: 20px; white-space: nowrap; }
+    .growth-positive { background-color: #dcfce7; color: #15803d; }
+    .growth-negative { background-color: #fee2e2; color: #b91c1c; }
   </style>
 </head>
-<body class="bg-light">
+<body>
 <div th:insert="~{fragments/navbar.html :: navbar}"></div>
 
-<div class="container mt-5">
-  <div class="row mb-4">
-    <div class="col-12">
-      <h2 class="mb-4"><i class="fas fa-chart-line"></i> İstatistik Paneli</h2>
-      
-      <!-- Filtreleme Bölümü -->
-      <div class="filter-section">
-        <form id="dateFilterForm" method="get" class="row g-3">
-          <div class="col-md-6">
-            <label class="form-label">Tarih Aralığı</label>
-            <div class="btn-group w-100" role="group">
-              <input type="radio" class="btn-check" name="period" id="period1M" value="1M" th:checked="${period == '1M'}">
-              <label class="btn btn-outline-primary" for="period1M">Son 1 Ay</label>
-              
-              <input type="radio" class="btn-check" name="period" id="period3M" value="3M" th:checked="${period == '3M'}">
-              <label class="btn btn-outline-primary" for="period3M">Son 3 Ay</label>
-              
-              <input type="radio" class="btn-check" name="period" id="period6M" value="6M" th:checked="${period == '6M'}">
-              <label class="btn btn-outline-primary" for="period6M">Son 6 Ay</label>
-              
-              <input type="radio" class="btn-check" name="period" id="period1Y" value="1Y" th:checked="${period == '1Y'}">
-              <label class="btn btn-outline-primary" for="period1Y">Son 1 Yıl</label>
-              
-              <input type="radio" class="btn-check" name="period" id="periodCustom" value="custom" th:checked="${period == 'custom'}">
-              <label class="btn btn-outline-primary" for="periodCustom">Özel</label>
+<main class="container mb-5">
+  <div class="page-head">
+    <h1><i class="fas fa-chart-line" aria-hidden="true"></i> İstatistik Paneli</h1>
+  </div>
+
+  <!-- Filtreleme Bölümü -->
+  <div class="card mb-4">
+    <div class="card-body">
+      <form id="dateFilterForm" method="get" class="row g-3">
+        <fieldset class="col-12 col-lg-6">
+          <legend class="form-label fs-6">Tarih Aralığı</legend>
+          <div class="btn-group w-100" role="group" aria-label="Tarih aralığı">
+            <input type="radio" class="btn-check" name="period" id="period1M" value="1M" th:checked="${period == '1M'}">
+            <label class="btn btn-outline-primary" for="period1M">Son 1 Ay</label>
+
+            <input type="radio" class="btn-check" name="period" id="period3M" value="3M" th:checked="${period == '3M'}">
+            <label class="btn btn-outline-primary" for="period3M">Son 3 Ay</label>
+
+            <input type="radio" class="btn-check" name="period" id="period6M" value="6M" th:checked="${period == '6M'}">
+            <label class="btn btn-outline-primary" for="period6M">Son 6 Ay</label>
+
+            <input type="radio" class="btn-check" name="period" id="period1Y" value="1Y" th:checked="${period == '1Y'}">
+            <label class="btn btn-outline-primary" for="period1Y">Son 1 Yıl</label>
+
+            <input type="radio" class="btn-check" name="period" id="periodCustom" value="custom" th:checked="${period == 'custom'}">
+            <label class="btn btn-outline-primary" for="periodCustom">Özel</label>
+          </div>
+        </fieldset>
+
+        <div class="col-12 col-lg-6" id="customDateInputs" th:style="${period == 'custom'} ? 'display:flex' : 'display:none'">
+          <div class="row g-2 w-100">
+            <div class="col-6">
+              <label class="form-label" for="statStart">Başlangıç Tarihi</label>
+              <input type="date" id="statStart" name="startDate" class="form-control" th:value="${startDate}">
+            </div>
+            <div class="col-6">
+              <label class="form-label" for="statEnd">Bitiş Tarihi</label>
+              <input type="date" id="statEnd" name="endDate" class="form-control" th:value="${endDate}">
             </div>
           </div>
-          
-          <div class="col-md-6" id="customDateInputs" th:style="${period == 'custom'} ? 'display:flex' : 'display:none'">
-            <div class="row g-2">
-              <div class="col-md-6">
-                <label class="form-label">Başlangıç Tarihi</label>
-                <input type="date" name="startDate" class="form-control" th:value="${startDate}">
-              </div>
-              <div class="col-md-6">
-                <label class="form-label">Bitiş Tarihi</label>
-                <input type="date" name="endDate" class="form-control" th:value="${endDate}">
-              </div>
-            </div>
-          </div>
-          
-          <div class="col-12 text-end">
-            <button type="submit" class="btn btn-primary">
-              <i class="fas fa-filter"></i> Filtrele
-            </button>
-            <a href="/statistics" class="btn btn-secondary">
-              <i class="fas fa-sync"></i> Sıfırla
-            </a>
-          </div>
-        </form>
-      </div>
+        </div>
+
+        <div class="col-12 d-flex flex-wrap gap-2 justify-content-end">
+          <a href="/statistics" class="btn btn-outline-secondary">
+            <i class="fas fa-sync" aria-hidden="true"></i> Sıfırla
+          </a>
+          <button type="submit" class="btn btn-primary">
+            <i class="fas fa-filter" aria-hidden="true"></i> Filtrele
+          </button>
+        </div>
+      </form>
     </div>
   </div>
-  
+
   <!-- Özet Kartları -->
-  <div class="row mb-4">
-    <!-- Toplam Satış Tutarı -->
-    <div class="col-md-3 mb-4">
-      <div class="stat-card">
-        <i class="fas fa-shopping-cart stat-icon text-primary"></i>
-        <p class="stat-title">Toplam Satış Tutarı</p>
-        <div class="d-flex align-items-center">
-          <div class="stat-value text-primary">
-            <span th:text="${#numbers.formatDecimal(statistics.totalSalesAmount, 0, 'COMMA', 2, 'POINT')}">0.00</span>
-            <small>TL</small>
-          </div>
-          <span class="growth-indicator" 
-                th:classappend="${statistics.salesGrowth >= 0 ? 'growth-positive' : 'growth-negative'}"
-                th:text="${statistics.salesGrowth >= 0 ? '+' : ''} + ${#numbers.formatDecimal(statistics.salesGrowth, 0, 'COMMA', 1, 'POINT')} + '%'">
-            +0.0%
-          </span>
+  <div class="card mb-4">
+    <div class="card-body stat-grid">
+      <div>
+        <div class="stat-label"><i class="fas fa-shopping-cart" aria-hidden="true"></i> Toplam Satış Tutarı</div>
+        <div class="stat-value amount text-success">
+          <span th:text="${#numbers.formatDecimal(statistics.totalSalesAmount, 1, 'POINT', 2, 'COMMA')}">0.00</span>
+          <small>TL</small>
         </div>
+        <span class="growth-indicator"
+              th:classappend="${statistics.salesGrowth >= 0 ? 'growth-positive' : 'growth-negative'}"
+              th:text="${statistics.salesGrowth >= 0 ? '+' : ''} + ${#numbers.formatDecimal(statistics.salesGrowth, 0, 'COMMA', 1, 'POINT')} + '%'">
+          +0.0%
+        </span>
         <small class="text-muted">Önceki döneme göre</small>
       </div>
-    </div>
-    
-    <!-- Toplam İşlem Sayısı -->
-    <div class="col-md-3 mb-4">
-      <div class="stat-card">
-        <i class="fas fa-exchange-alt stat-icon text-success"></i>
-        <p class="stat-title">Toplam İşlem Sayısı</p>
-        <div class="stat-value text-success" th:text="${statistics.totalTransactions}">0</div>
+
+      <div>
+        <div class="stat-label"><i class="fas fa-exchange-alt" aria-hidden="true"></i> Toplam İşlem Sayısı</div>
+        <div class="stat-value" th:text="${statistics.totalTransactions}">0</div>
         <small class="text-muted">
           <span th:text="${statistics.totalSalesTransactions}">0</span> Satış,
           <span th:text="${statistics.totalStockInTransactions}">0</span> Stok Girişi
         </small>
       </div>
-    </div>
-    
-    <!-- Alacak Borç Durumu -->
-    <div class="col-md-3 mb-4">
-      <div class="stat-card">
-        <i class="fas fa-file-invoice-dollar stat-icon text-warning"></i>
-        <p class="stat-title">Alacak Durumu</p>
-        <div class="stat-value text-warning">
-          <span th:text="${#numbers.formatDecimal(statistics.totalReceivableAmount, 0, 'COMMA', 2, 'POINT')}">0.00</span>
+
+      <div>
+        <div class="stat-label"><i class="fas fa-file-invoice-dollar" aria-hidden="true"></i> Alacak Durumu</div>
+        <div class="stat-value amount" style="color: var(--app-accent)">
+          <span th:text="${#numbers.formatDecimal(statistics.totalReceivableAmount, 1, 'POINT', 2, 'COMMA')}">0.00</span>
           <small>TL</small>
         </div>
         <small class="text-muted">Toplam alacak tutarı</small>
       </div>
-    </div>
-    
-    <!-- Borç Durumu -->
-    <div class="col-md-3 mb-4">
-      <div class="stat-card">
-        <i class="fas fa-hand-holding-usd stat-icon text-danger"></i>
-        <p class="stat-title">Borç Durumu</p>
-        <div class="stat-value text-danger">
-          <span th:text="${#numbers.formatDecimal(statistics.totalPayableAmount, 0, 'COMMA', 2, 'POINT')}">0.00</span>
+
+      <div>
+        <div class="stat-label"><i class="fas fa-hand-holding-usd" aria-hidden="true"></i> Borç Durumu</div>
+        <div class="stat-value amount text-danger">
+          <span th:text="${#numbers.formatDecimal(statistics.totalPayableAmount, 1, 'POINT', 2, 'COMMA')}">0.00</span>
           <small>TL</small>
         </div>
         <small class="text-muted">Toplam borç tutarı</small>
       </div>
     </div>
   </div>
-  
+
   <!-- Grafikler -->
-  <div class="row mb-5">
-    <!-- Aylık Satış Grafiği -->
-    <div class="col-lg-6 mb-4">
-      <div class="stat-card">
-        <h5 class="card-title mb-4">Aylık Satış Trendi</h5>
+  <div class="row g-4">
+    <div class="col-12 col-lg-6">
+      <div class="card h-100"><div class="card-body">
+        <h2 class="h6 mb-3">Aylık Satış Trendi</h2>
         <div class="chart-container">
-          <canvas id="monthlySalesChart"></canvas>
+          <canvas id="monthlySalesChart" role="img" aria-label="Aylık satış trendi grafiği"></canvas>
         </div>
-      </div>
+      </div></div>
     </div>
-    
-    <!-- İşlem Tipi Dağılımı -->
-    <div class="col-lg-6 mb-4">
-      <div class="stat-card">
-        <h5 class="card-title mb-4">İşlem Tipi Dağılımı</h5>
-        <div class="chart-container">
-          <canvas id="transactionTypeChart"></canvas>
+
+    <div class="col-12 col-lg-6">
+      <div class="card h-100"><div class="card-body">
+        <h2 class="h6 mb-3">İşlem Tipi Dağılımı</h2>
+        <div class="chart-container chart-tall">
+          <canvas id="transactionTypeChart" role="img" aria-label="İşlem tipi dağılımı grafiği"></canvas>
         </div>
-      </div>
+      </div></div>
     </div>
-    
-    <!-- En Çok Satan Ürünler -->
-    <div class="col-lg-6 mb-4">
-      <div class="stat-card">
-        <h5 class="card-title mb-4">En Çok Satan Ürünler</h5>
+
+    <div class="col-12 col-lg-6">
+      <div class="card h-100"><div class="card-body">
+        <h2 class="h6 mb-3">En Çok Satan Ürünler</h2>
         <div class="chart-container">
-          <canvas id="topProductsChart"></canvas>
+          <canvas id="topProductsChart" role="img" aria-label="En çok satan ürünler grafiği"></canvas>
         </div>
-      </div>
+      </div></div>
     </div>
-    
-    <!-- Günlük Satış Trendi -->
-    <div class="col-lg-6 mb-4">
-      <div class="stat-card">
-        <h5 class="card-title mb-4">Günlük Satış Trendi (Son 30 Gün)</h5>
+
+    <div class="col-12 col-lg-6">
+      <div class="card h-100"><div class="card-body">
+        <h2 class="h6 mb-3">Günlük Satış Trendi (Son 30 Gün)</h2>
         <div class="chart-container">
-          <canvas id="dailySalesChart"></canvas>
+          <canvas id="dailySalesChart" role="img" aria-label="Günlük satış trendi grafiği"></canvas>
         </div>
-      </div>
+      </div></div>
     </div>
   </div>
-</div>
+</main>
 
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
-
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
 <script th:inline="javascript">
   document.addEventListener('DOMContentLoaded', function() {
     // Özel tarih aralığı seçildiğinde tarih inputlarını göster
@@ -249,19 +175,13 @@
     // ---------------
     const chartData = /*[[${chartData}]]*/ {};
     
-    // Grafikler için renk paleti
-    const colors = [
-      'rgba(54, 162, 235, 0.7)',
-      'rgba(255, 99, 132, 0.7)',
-      'rgba(75, 192, 192, 0.7)',
-      'rgba(255, 159, 64, 0.7)',
-      'rgba(153, 102, 255, 0.7)',
-      'rgba(255, 205, 86, 0.7)',
-      'rgba(201, 203, 207, 0.7)',
-      'rgba(54, 162, 235, 0.5)',
-      'rgba(255, 99, 132, 0.5)',
-      'rgba(75, 192, 192, 0.5)'
-    ];
+    // Grafik renkleri: zümrüt/turuncu paleti; yazılar AA kontrastlı koyu gri
+    Chart.defaults.color = '#475569';
+    Chart.defaults.font.family = getComputedStyle(document.body).fontFamily;
+    const SALES = '#047857';
+    const SALES_FILL = 'rgba(4, 120, 87, 0.12)';
+    const colors = ['#047857', '#c2410c', '#0369a1', '#7c3aed', '#be123c', '#a16207', '#475569', '#0f766e'];
+    const isPhone = window.matchMedia('(max-width: 575.98px)').matches;
     
     // -----------------
     // Aylık Satış Trendi
@@ -274,10 +194,10 @@
         datasets: [{
           label: 'Aylık Satış Tutarı (TL)',
           data: chartData.monthlySalesData,
-          borderColor: colors[0],
-          backgroundColor: colors[0].replace('0.7', '0.1'),
+          borderColor: SALES,
+          backgroundColor: SALES_FILL,
           borderWidth: 2,
-          pointBackgroundColor: colors[0],
+          pointBackgroundColor: SALES,
           tension: 0.3,
           fill: true
         }]
@@ -347,7 +267,8 @@
         datasets: [{
           data: chartData.transactionTypeData,
           backgroundColor: colors,
-          borderWidth: 0
+          borderWidth: 2,
+          borderColor: "#ffffff"
         }]
       },
       options: {
@@ -355,7 +276,7 @@
         maintainAspectRatio: false,
         plugins: {
           legend: {
-            position: 'right',
+            position: isPhone ? 'bottom' : 'right',
           }
         }
       }
@@ -372,7 +293,8 @@
         datasets: [{
           label: 'Satış Tutarı (TL)',
           data: chartData.topProductData,
-          backgroundColor: colors,
+          backgroundColor: SALES,
+          maxBarThickness: 32,
           borderWidth: 0
         }]
       },
@@ -427,7 +349,7 @@
         datasets: [{
           label: 'Günlük Satış Tutarı (TL)',
           data: chartData.dailySalesData,
-          backgroundColor: colors[2],
+          backgroundColor: SALES,
           borderWidth: 0
         }]
       },

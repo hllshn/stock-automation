@@ -24,6 +24,7 @@ public class Document {
 
     @ManyToOne
     @JoinColumn(name = "debt_id")
+    @ToString.Exclude
     private Debt debt;
 
     @Override

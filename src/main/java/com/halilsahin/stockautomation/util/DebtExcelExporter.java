@@ -83,7 +83,7 @@ public class DebtExcelExporter {
 
             // Tutar
             Cell amountCell = row.createCell(3);
-            amountCell.setCellValue(debt.getAmount());
+            amountCell.setCellValue(debt.getAmount().doubleValue());
             amountCell.setCellStyle(amountStyle);
 
             // Vade tarihi

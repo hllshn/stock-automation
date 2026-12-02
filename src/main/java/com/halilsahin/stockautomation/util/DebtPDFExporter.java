@@ -3,7 +3,6 @@ package com.halilsahin.stockautomation.util;
 import com.halilsahin.stockautomation.entity.Debt;
 import com.halilsahin.stockautomation.entity.Installment;
 import com.itextpdf.text.*;
-import com.itextpdf.text.pdf.BaseFont;
 import com.itextpdf.text.pdf.PdfPCell;
 import com.itextpdf.text.pdf.PdfPTable;
 import com.itextpdf.text.pdf.PdfWriter;

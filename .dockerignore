@@ -1,0 +1,11 @@
+.git
+.gradle
+build
+.env
+.agents
+docs
+**/.DS_Store
+# Customer uploads must never be baked into the image
+src/main/resources/static/images/*
+!src/main/resources/static/images/splash.png
+!src/main/resources/static/images/splash.svg

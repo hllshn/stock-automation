@@ -1,526 +1,355 @@
 <!DOCTYPE html>
 <html xmlns:th="http://www.thymeleaf.org" lang="tr">
-<head>
-  <title>İşlem Kaydı</title>
-  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
-  <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+<head th:replace="~{fragments/head :: pageHeadWith('İşlem Kaydı', ~{::style})}">
   <style>
-    .transaction-card {
-      background: white;
-      border-radius: 10px;
-      padding: 20px;
-      margin-bottom: 30px;
-      box-shadow: 0 2px 4px rgba(0,0,0,0.1);
-    }
-    .filter-section {
-      background: #f8f9fa;
-      border-radius: 10px;
-      padding: 15px;
-      margin-bottom: 20px;
-    }
-    .badge-custom {
-      padding: 8px 12px;
-      font-size: 0.9em;
-      border-radius: 6px;
-    }
-    .dashboard-card {
-      border-radius: 10px;
-      padding: 20px;
-      height: 100%;
-      transition: transform 0.3s;
-      box-shadow: 0 4px 8px rgba(0,0,0,0.1);
-    }
-    .dashboard-card:hover {
-      transform: translateY(-5px);
-      box-shadow: 0 8px 16px rgba(0,0,0,0.1);
-    }
-    .card-icon {
-      font-size: 2.5rem;
-      margin-bottom: 15px;
-      color: white;
-      text-shadow: 0 1px 3px rgba(0,0,0,0.5);
-    }
-    .card-title {
-      font-size: 1.1rem;
-      margin-bottom: 10px;
-      font-weight: 600;
-      color: white;
-      text-shadow: 0 1px 3px rgba(0,0,0,0.5);
-    }
-    .card-value {
-      font-size: 2.2rem;
-      font-weight: 700;
-      color: white;
-      text-shadow: 0 1px 3px rgba(0,0,0,0.5);
-    }
-    .dashboard-card.bg-primary {
-      background-color: #0d6efd;
-    }
-    .dashboard-card.bg-success {
-      background-color: #198754;
-    }
-    .dashboard-card.bg-info {
-      background-color: #0dcaf0;
-    }
-    .dashboard-card.bg-warning {
-      background-color: #ffc107;
-      color: white;
-    }
-    .recent-transactions-list {
-      max-height: 350px;
-      overflow-y: auto;
-    }
-    .recent-transaction-item {
-      padding: 10px 15px;
-      border-bottom: 1px solid #eee;
-      transition: background-color 0.2s;
-    }
-    .recent-transaction-item:hover {
-      background-color: #f8f9fa;
-    }
-    .active-filters .badge {
-      font-size: 0.85rem;
-      padding: 8px 12px;
-    }
-    .table th a {
-      display: block;
-      text-decoration: none !important;
-    }
-    .table th a:hover {
-      text-decoration: underline !important;
-    }
-    .btn-detail-toggle {
-      padding: 0.1rem 0.35rem;
-    }
-    .btn-detail-toggle:hover {
-      background-color: #f0f0f0;
-      border-radius: 4px;
-    }
+    .recent-transactions-list { max-height: 350px; overflow-y: auto; }
+    .table th a { display: block; text-decoration: none; color: inherit; }
+    .table th a:hover { text-decoration: underline; }
   </style>
 </head>
-<body class="bg-light">
+<body>
 <div th:insert="~{fragments/navbar.html :: navbar}"></div>
 
-<div class="container mt-5">
-  <div class="row mb-4">
-    <div class="col-12">
-      <h2 class="mb-4">
-        <i class="fas fa-chart-line"></i> İşlem Özeti
-      </h2>
-    </div>
+<!-- İşlem tipi rozeti: tek tanım, aşağıda th:replace ile kullanılır (burada render edilmez) -->
+<th:block th:if="false">
+  <th:block th:fragment="typeBadge(t)">
+    <span th:switch="${t.type.toString()}">
+      <span th:case="SALE" class="badge text-bg-danger">
+        <i class="fas fa-shopping-cart" aria-hidden="true"></i> SATIŞ
+      </span>
+      <span th:case="STOCK_IN" class="badge text-bg-success">
+        <i class="fas fa-plus-circle" aria-hidden="true"></i> STOK GİRİŞİ
+      </span>
+      <span th:case="STOCK_OUT" class="badge text-bg-warning">
+        <i class="fas fa-minus-circle" aria-hidden="true"></i> STOK ÇIKIŞI
+      </span>
+      <span th:case="DEBT_IN" class="badge text-bg-danger">
+        <i class="fas fa-arrow-down" aria-hidden="true"></i> BORÇ ALMA
+      </span>
+      <span th:case="DEBT_OUT" class="badge text-bg-success">
+        <i class="fas fa-arrow-up" aria-hidden="true"></i> BORÇ VERME
+      </span>
+      <span th:case="DEBT_PAYMENT" class="badge text-bg-danger">
+        <i class="fas fa-money-bill-wave" aria-hidden="true"></i> BORÇ ÖDEMESİ
+      </span>
+      <span th:case="DEBT_COLLECTION" class="badge text-bg-success">
+        <i class="fas fa-hand-holding-usd" aria-hidden="true"></i> ALACAK TAHSİLATI
+      </span>
+      <span th:case="CUSTOMER_ADD" class="badge text-bg-info">
+        <i class="fas fa-user-plus" aria-hidden="true"></i> MÜŞTERİ KAYDI
+      </span>
+    </span>
+  </th:block>
+</th:block>
+
+<main class="container mb-5">
+  <div class="page-head">
+    <h1><i class="fas fa-chart-line" aria-hidden="true"></i> İşlem Özeti</h1>
   </div>
 
-  <!-- Dashboard Kartları -->
-  <div class="row mb-5">
-    <!-- Toplam İşlem Sayısı -->
-    <div class="col-lg-3 col-md-6 mb-4">
-      <div class="dashboard-card bg-primary">
-        <div class="card-icon">
-          <i class="fas fa-clipboard-list"></i>
-        </div>
-        <div class="card-title">TOPLAM İŞLEMLER</div>
-        <div class="card-value" th:text="${totalTransactions}">0</div>
+  <!-- Özet -->
+  <div class="card mb-4">
+    <div class="card-body stat-grid">
+      <div>
+        <div class="stat-label"><i class="fas fa-clipboard-list" aria-hidden="true"></i> Toplam İşlemler</div>
+        <div class="stat-value" th:text="${totalTransactions}">0</div>
       </div>
-    </div>
-    
-    <!-- Günlük İşlem Sayısı -->
-    <div class="col-lg-3 col-md-6 mb-4">
-      <div class="dashboard-card bg-success">
-        <div class="card-icon">
-          <i class="fas fa-calendar-day"></i>
-        </div>
-        <div class="card-title">BUGÜNKÜ İŞLEMLER</div>
-        <div class="card-value" th:text="${todayTransactions}">0</div>
+      <div>
+        <div class="stat-label"><i class="fas fa-calendar-day" aria-hidden="true"></i> Bugünkü İşlemler</div>
+        <div class="stat-value" th:text="${todayTransactions}">0</div>
       </div>
-    </div>
-    
-    <!-- Haftalık İşlem Sayısı -->
-    <div class="col-lg-3 col-md-6 mb-4">
-      <div class="dashboard-card bg-info">
-        <div class="card-icon">
-          <i class="fas fa-calendar-week"></i>
-        </div>
-        <div class="card-title">HAFTALIK İŞLEMLER</div>
-        <div class="card-value" th:text="${weeklyTransactions}">0</div>
+      <div>
+        <div class="stat-label"><i class="fas fa-calendar-week" aria-hidden="true"></i> Haftalık İşlemler</div>
+        <div class="stat-value" th:text="${weeklyTransactions}">0</div>
       </div>
-    </div>
-    
-    <!-- Günlük Toplam Tutar -->
-    <div class="col-lg-3 col-md-6 mb-4">
-      <div class="dashboard-card bg-warning">
-        <div class="card-icon">
-          <i class="fas fa-money-bill-wave"></i>
-        </div>
-        <div class="card-title">GÜNLÜK TOPLAM</div>
-        <div class="card-value">
-          <span th:text="${#numbers.formatDecimal(dailyTotal, 0, 'COMMA', 2, 'POINT')} + ' TL'">0.00 TL</span>
-        </div>
+      <div>
+        <div class="stat-label"><i class="fas fa-money-bill-wave" aria-hidden="true"></i> Günlük Toplam</div>
+        <div class="stat-value amount" th:text="${#numbers.formatDecimal(dailyTotal, 1, 'POINT', 2, 'COMMA')} + ' TL'">0.00 TL</div>
       </div>
     </div>
   </div>
 
   <!-- Son İşlemler ve Yüksek Tutarlı İşlemler -->
-  <div class="row mb-5">
-    <!-- Son İşlemler -->
-    <div class="col-lg-6 mb-4">
-      <div class="transaction-card">
-        <h4 class="mb-4"><i class="fas fa-history"></i> Son İşlemler</h4>
-        <div class="recent-transactions-list">
-          <div class="recent-transaction-item" th:each="transaction : ${recentTransactions}">
-            <div class="d-flex justify-content-between align-items-center">
+  <div class="row g-4 mb-4">
+    <div class="col-12 col-lg-6">
+      <div class="card h-100">
+        <div class="card-header"><h2 class="h5 mb-0"><i class="fas fa-history" aria-hidden="true"></i> Son İşlemler</h2></div>
+        <ul class="list-group list-group-flush recent-transactions-list">
+          <li class="list-group-item" th:each="transaction : ${recentTransactions}">
+            <div class="d-flex flex-wrap justify-content-between align-items-start gap-2">
               <div>
-                <span th:switch="${transaction.type.toString()}">
-                  <span th:case="SALE" class="badge badge-custom bg-danger">
-                    <i class="fas fa-shopping-cart"></i> SATIŞ
-                  </span>
-                  <span th:case="STOCK_IN" class="badge badge-custom bg-success">
-                    <i class="fas fa-plus-circle"></i> STOK GİRİŞİ
-                  </span>
-                  <span th:case="STOCK_OUT" class="badge badge-custom bg-warning">
-                    <i class="fas fa-minus-circle"></i> STOK ÇIKIŞI
-                  </span>
-                  <span th:case="DEBT_IN" class="badge badge-custom bg-danger">
-                    <i class="fas fa-arrow-down"></i> BORÇ ALMA
-                  </span>
-                  <span th:case="DEBT_OUT" class="badge badge-custom bg-success">
-                    <i class="fas fa-arrow-up"></i> BORÇ VERME
-                  </span>
-                  <span th:case="DEBT_PAYMENT" class="badge badge-custom bg-danger">
-                    <i class="fas fa-money-bill-wave"></i> BORÇ ÖDEMESİ
-                  </span>
-                  <span th:case="DEBT_COLLECTION" class="badge badge-custom bg-success">
-                    <i class="fas fa-hand-holding-usd"></i> ALACAK TAHSİLATI
-                  </span>
-                  <span th:case="CUSTOMER_ADD" class="badge badge-custom bg-info">
-                    <i class="fas fa-user-plus"></i> MÜŞTERİ KAYDI
-                  </span>
-                </span>
-                <span class="ms-2" th:text="${transaction.description}">İşlem açıklaması</span>
+                <th:block th:replace="~{::typeBadge(${transaction})}"></th:block>
+                <span class="ms-1" th:text="${transaction.description}">İşlem açıklaması</span>
               </div>
-              <div class="text-end">
-                <div>
-                  <i class="fas fa-lira-sign"></i>
-                  <span th:text="${#numbers.formatDecimal(transaction.amount, 0, 'COMMA', 2, 'POINT')} + ' TL'"></span>
-                </div>
+              <div class="text-end ms-auto">
+                <div class="amount" th:text="${#numbers.formatDecimal(transaction.amount, 1, 'POINT', 2, 'COMMA')} + ' TL'"></div>
                 <small class="text-muted" th:text="${#temporals.format(transaction.date, 'dd MMMM HH:mm')}"></small>
               </div>
             </div>
             <a th:href="@{/transactions/detail/{id}(id=${transaction.id})}" class="btn btn-sm btn-outline-primary mt-2">
-              <i class="fas fa-eye"></i> Detay
+              <i class="fas fa-eye" aria-hidden="true"></i> Detay
             </a>
-          </div>
-        </div>
+          </li>
+        </ul>
       </div>
     </div>
-    
-    <!-- Yüksek Tutarlı İşlemler -->
-    <div class="col-lg-6 mb-4">
-      <div class="transaction-card">
-        <h4 class="mb-4"><i class="fas fa-chart-line"></i> En Yüksek Tutarlı İşlemler</h4>
-        <div class="recent-transactions-list">
-          <div class="recent-transaction-item" th:each="transaction : ${highestAmountTransactions}">
-            <div class="d-flex justify-content-between align-items-center">
+
+    <div class="col-12 col-lg-6">
+      <div class="card h-100">
+        <div class="card-header"><h2 class="h5 mb-0"><i class="fas fa-chart-line" aria-hidden="true"></i> En Yüksek Tutarlı İşlemler</h2></div>
+        <ul class="list-group list-group-flush recent-transactions-list">
+          <li class="list-group-item" th:each="transaction : ${highestAmountTransactions}">
+            <div class="d-flex flex-wrap justify-content-between align-items-start gap-2">
               <div>
-                <span th:switch="${transaction.type.toString()}">
-                  <span th:case="SALE" class="badge badge-custom bg-danger">
-                    <i class="fas fa-shopping-cart"></i> SATIŞ
-                  </span>
-                  <span th:case="STOCK_IN" class="badge badge-custom bg-success">
-                    <i class="fas fa-plus-circle"></i> STOK GİRİŞİ
-                  </span>
-                  <span th:case="STOCK_OUT" class="badge badge-custom bg-warning">
-                    <i class="fas fa-minus-circle"></i> STOK ÇIKIŞI
-                  </span>
-                  <span th:case="DEBT_IN" class="badge badge-custom bg-danger">
-                    <i class="fas fa-arrow-down"></i> BORÇ ALMA
-                  </span>
-                  <span th:case="DEBT_OUT" class="badge badge-custom bg-success">
-                    <i class="fas fa-arrow-up"></i> BORÇ VERME
-                  </span>
-                  <span th:case="DEBT_PAYMENT" class="badge badge-custom bg-danger">
-                    <i class="fas fa-money-bill-wave"></i> BORÇ ÖDEMESİ
-                  </span>
-                  <span th:case="DEBT_COLLECTION" class="badge badge-custom bg-success">
-                    <i class="fas fa-hand-holding-usd"></i> ALACAK TAHSİLATI
-                  </span>
-                  <span th:case="CUSTOMER_ADD" class="badge badge-custom bg-info">
-                    <i class="fas fa-user-plus"></i> MÜŞTERİ KAYDI
-                  </span>
-                </span>
-                <span class="ms-2" th:text="${transaction.description}">İşlem açıklaması</span>
+                <th:block th:replace="~{::typeBadge(${transaction})}"></th:block>
+                <span class="ms-1" th:text="${transaction.description}">İşlem açıklaması</span>
               </div>
-              <div class="text-end">
-                <div>
-                  <i class="fas fa-lira-sign"></i>
-                  <strong th:text="${#numbers.formatDecimal(transaction.amount, 0, 'COMMA', 2, 'POINT')} + ' TL'"></strong>
-                </div>
+              <div class="text-end ms-auto">
+                <strong class="amount" th:text="${#numbers.formatDecimal(transaction.amount, 1, 'POINT', 2, 'COMMA')} + ' TL'"></strong><br>
                 <small class="text-muted" th:text="${#temporals.format(transaction.date, 'dd MMMM HH:mm')}"></small>
               </div>
             </div>
             <a th:href="@{/transactions/detail/{id}(id=${transaction.id})}" class="btn btn-sm btn-outline-primary mt-2">
-              <i class="fas fa-eye"></i> Detay
+              <i class="fas fa-eye" aria-hidden="true"></i> Detay
             </a>
-          </div>
-        </div>
+          </li>
+        </ul>
       </div>
     </div>
   </div>
 
-  <div class="transaction-card">
-    <h2 class="mb-4">
-      <i class="fas fa-history"></i> İşlem Kaydı
-      <!-- Export butonlarını ekliyorum -->
-      <div class="float-end">
-        <a th:href="@{/transactions/export/pdf(type=${type},startDate=${startDate},endDate=${endDate},minAmount=${minAmount},maxAmount=${maxAmount})}" 
-           class="btn btn-danger btn-sm ms-2" target="_blank">
-          <i class="fas fa-file-pdf"></i> PDF İndir
+  <section aria-labelledby="txLogTitle">
+    <div class="page-head">
+      <h2 id="txLogTitle"><i class="fas fa-history" aria-hidden="true"></i> İşlem Kaydı</h2>
+      <div class="actions">
+        <a th:href="@{/transactions/export/pdf(type=${type},startDate=${startDate},endDate=${endDate},minAmount=${minAmount},maxAmount=${maxAmount})}"
+           class="btn btn-outline-danger btn-sm" target="_blank">
+          <i class="fas fa-file-pdf" aria-hidden="true"></i> PDF İndir
         </a>
-        <a th:href="@{/transactions/export/excel(type=${type},startDate=${startDate},endDate=${endDate},minAmount=${minAmount},maxAmount=${maxAmount})}" 
-           class="btn btn-success btn-sm ms-2">
-          <i class="fas fa-file-excel"></i> Excel İndir
+        <a th:href="@{/transactions/export/excel(type=${type},startDate=${startDate},endDate=${endDate},minAmount=${minAmount},maxAmount=${maxAmount})}"
+           class="btn btn-success btn-sm">
+          <i class="fas fa-file-excel" aria-hidden="true"></i> Excel İndir
         </a>
       </div>
-    </h2>
+    </div>
 
     <!-- Filtreleme Bölümü -->
-    <div class="filter-section mb-4">
-      <div class="d-flex justify-content-between align-items-center mb-3">
-        <h5 class="mb-0"><i class="fas fa-filter"></i> Filtreleme Seçenekleri</h5>
-        <button type="button" class="btn btn-sm btn-outline-primary" data-bs-toggle="collapse" data-bs-target="#filterCollapse">
-          <i class="fas fa-sliders-h"></i> Filtreleri Göster/Gizle
-        </button>
-      </div>
-      
-      <div class="collapse show" id="filterCollapse">
-        <form id="transactionFilterForm" th:action="@{/transactions}" method="get" class="row g-3">
-          <input type="hidden" name="page" value="0">
-          <input type="hidden" name="sortBy" th:value="${sortBy}">
-          <input type="hidden" name="direction" th:value="${direction}">
-          
-          <div class="col-md-4">
-            <label class="form-label">İşlem Tipi</label>
-            <select name="type" class="form-select" th:value="${type}">
-              <option value="">Tümü</option>
-              <option value="SALE" th:selected="${type == 'SALE'}">SATIŞ</option>
-              <option value="STOCK_IN" th:selected="${type == 'STOCK_IN'}">STOK GİRİŞİ</option>
-              <option value="STOCK_OUT" th:selected="${type == 'STOCK_OUT'}">STOK ÇIKIŞI</option>
-              <option value="DEBT_IN" th:selected="${type == 'DEBT_IN'}">BORÇ ALMA</option>
-              <option value="DEBT_OUT" th:selected="${type == 'DEBT_OUT'}">BORÇ VERME</option>
-              <option value="DEBT_PAYMENT" th:selected="${type == 'DEBT_PAYMENT'}">BORÇ ÖDEMESİ</option>
-              <option value="DEBT_COLLECTION" th:selected="${type == 'DEBT_COLLECTION'}">ALACAK TAHSİLATI</option>
-              <option value="CUSTOMER_ADD" th:selected="${type == 'CUSTOMER_ADD'}">MÜŞTERİ KAYDI</option>
-            </select>
-          </div>
-          
-          <div class="col-md-4">
-            <label class="form-label">Başlangıç Tarihi</label>
-            <input type="date" name="startDate" class="form-control" th:value="${startDate}">
-          </div>
-          
-          <div class="col-md-4">
-            <label class="form-label">Bitiş Tarihi</label>
-            <input type="date" name="endDate" class="form-control" th:value="${endDate}">
-          </div>
-          
-          <div class="col-md-6">
-            <label class="form-label">Tutar Aralığı</label>
-            <div class="input-group">
-              <span class="input-group-text">Min</span>
-              <input type="number" name="minAmount" class="form-control" placeholder="Min Tutar" 
-                     step="0.01" min="0" th:value="${minAmount}">
-              <span class="input-group-text">Max</span>
-              <input type="number" name="maxAmount" class="form-control" placeholder="Max Tutar" 
-                     step="0.01" min="0" th:value="${maxAmount}">
-              <span class="input-group-text">TL</span>
-            </div>
-          </div>
-          
-          <div class="col-md-6">
-            <label class="form-label">Sıralama</label>
-            <div class="input-group">
-              <select name="sortBy" class="form-select">
-                <option value="date" th:selected="${sortBy == 'date'}">Tarih</option>
-                <option value="amount" th:selected="${sortBy == 'amount'}">Tutar</option>
-                <option value="id" th:selected="${sortBy == 'id'}">ID</option>
-                <option value="type" th:selected="${sortBy == 'type'}">İşlem Tipi</option>
-              </select>
-              <select name="direction" class="form-select">
-                <option value="desc" th:selected="${direction == 'desc'}">Azalan</option>
-                <option value="asc" th:selected="${direction == 'asc'}">Artan</option>
+    <div class="card mb-4">
+      <div class="card-body">
+        <div class="d-flex justify-content-between align-items-center gap-2">
+          <h3 class="h6 mb-0"><i class="fas fa-filter" aria-hidden="true"></i> Filtreler</h3>
+          <!-- Telefonda filtreler kapalı gelir; md ve üstünde her zaman açık -->
+          <button type="button" class="btn btn-sm btn-outline-primary d-md-none" data-bs-toggle="collapse"
+                  data-bs-target="#filterCollapse" aria-expanded="false" aria-controls="filterCollapse">
+            <i class="fas fa-sliders-h" aria-hidden="true"></i> Filtreleri Göster/Gizle
+          </button>
+        </div>
+
+        <div class="collapse d-md-block" id="filterCollapse">
+          <form id="transactionFilterForm" th:action="@{/transactions}" method="get" class="row g-3 pt-3">
+            <input type="hidden" name="page" value="0">
+            <input type="hidden" name="sortBy" th:value="${sortBy}">
+            <input type="hidden" name="direction" th:value="${direction}">
+
+            <div class="col-12 col-md-4">
+              <label class="form-label" for="fType">İşlem Tipi</label>
+              <select id="fType" name="type" class="form-select" th:value="${type}">
+                <option value="">Tümü</option>
+                <option value="SALE" th:selected="${type == 'SALE'}">SATIŞ</option>
+                <option value="STOCK_IN" th:selected="${type == 'STOCK_IN'}">STOK GİRİŞİ</option>
+                <option value="STOCK_OUT" th:selected="${type == 'STOCK_OUT'}">STOK ÇIKIŞI</option>
+                <option value="DEBT_IN" th:selected="${type == 'DEBT_IN'}">BORÇ ALMA</option>
+                <option value="DEBT_OUT" th:selected="${type == 'DEBT_OUT'}">BORÇ VERME</option>
+                <option value="DEBT_PAYMENT" th:selected="${type == 'DEBT_PAYMENT'}">BORÇ ÖDEMESİ</option>
+                <option value="DEBT_COLLECTION" th:selected="${type == 'DEBT_COLLECTION'}">ALACAK TAHSİLATI</option>
+                <option value="CUSTOMER_ADD" th:selected="${type == 'CUSTOMER_ADD'}">MÜŞTERİ KAYDI</option>
               </select>
             </div>
+
+            <div class="col-6 col-md-4">
+              <label class="form-label" for="fStart">Başlangıç Tarihi</label>
+              <input type="date" id="fStart" name="startDate" class="form-control" th:value="${startDate}">
+            </div>
+
+            <div class="col-6 col-md-4">
+              <label class="form-label" for="fEnd">Bitiş Tarihi</label>
+              <input type="date" id="fEnd" name="endDate" class="form-control" th:value="${endDate}">
+            </div>
+
+            <div class="col-6 col-md-3">
+              <label class="form-label" for="fMin">Min Tutar (TL)</label>
+              <input type="number" id="fMin" name="minAmount" class="form-control" placeholder="Min Tutar"
+                     step="0.01" min="0" inputmode="decimal" th:value="${minAmount}">
+            </div>
+            <div class="col-6 col-md-3">
+              <label class="form-label" for="fMax">Max Tutar (TL)</label>
+              <input type="number" id="fMax" name="maxAmount" class="form-control" placeholder="Max Tutar"
+                     step="0.01" min="0" inputmode="decimal" th:value="${maxAmount}">
+            </div>
+
+            <div class="col-12 col-md-6">
+              <label class="form-label" for="fSortBy">Sıralama</label>
+              <div class="input-group">
+                <select id="fSortBy" name="sortBy" class="form-select">
+                  <option value="date" th:selected="${sortBy == 'date'}">Tarih</option>
+                  <option value="amount" th:selected="${sortBy == 'amount'}">Tutar</option>
+                  <option value="id" th:selected="${sortBy == 'id'}">ID</option>
+                  <option value="type" th:selected="${sortBy == 'type'}">İşlem Tipi</option>
+                </select>
+                <select name="direction" class="form-select" aria-label="Sıralama yönü">
+                  <option value="desc" th:selected="${direction == 'desc'}">Azalan</option>
+                  <option value="asc" th:selected="${direction == 'asc'}">Artan</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="col-12 d-flex flex-wrap gap-2">
+              <button type="submit" class="btn btn-primary">
+                <i class="fas fa-filter" aria-hidden="true"></i> Filtrele
+              </button>
+              <a href="/transactions" class="btn btn-outline-secondary">
+                <i class="fas fa-sync" aria-hidden="true"></i> Sıfırla
+              </a>
+            </div>
+          </form>
+        </div>
+
+        <!-- Aktif Filtreler -->
+        <div class="active-filters mt-3" th:if="${type != null || startDate != null || endDate != null || minAmount != null || maxAmount != null}">
+          <h4 class="h6 text-muted mb-2">Aktif Filtreler:</h4>
+          <div class="d-flex flex-wrap gap-2">
+            <span class="badge text-bg-light border d-inline-flex align-items-center gap-1" th:if="${type != null}">
+              İşlem Tipi: <span th:text="${type}"></span>
+              <a th:href="@{/transactions(startDate=${startDate},endDate=${endDate},minAmount=${minAmount},maxAmount=${maxAmount},sortBy=${sortBy},direction=${direction})}" class="link-danger ms-1" aria-label="İşlem tipi filtresini kaldır" title="Kaldır"><i class="fas fa-times-circle" aria-hidden="true"></i></a>
+            </span>
+
+            <span class="badge text-bg-light border d-inline-flex align-items-center gap-1" th:if="${startDate != null && endDate != null}">
+              Tarih: <span th:text="${startDate}"></span> - <span th:text="${endDate}"></span>
+              <a th:href="@{/transactions(type=${type},minAmount=${minAmount},maxAmount=${maxAmount},sortBy=${sortBy},direction=${direction})}" class="link-danger ms-1" aria-label="Tarih filtresini kaldır" title="Kaldır"><i class="fas fa-times-circle" aria-hidden="true"></i></a>
+            </span>
+
+            <span class="badge text-bg-light border d-inline-flex align-items-center gap-1" th:if="${minAmount != null || maxAmount != null}">
+              Tutar:
+              <span th:if="${minAmount != null}" th:text="${minAmount}"></span>
+              <span th:if="${minAmount != null && maxAmount != null}"> - </span>
+              <span th:if="${maxAmount != null}" th:text="${maxAmount}"></span> TL
+              <a th:href="@{/transactions(type=${type},startDate=${startDate},endDate=${endDate},sortBy=${sortBy},direction=${direction})}" class="link-danger ms-1" aria-label="Tutar filtresini kaldır" title="Kaldır"><i class="fas fa-times-circle" aria-hidden="true"></i></a>
+            </span>
+
+            <span class="badge text-bg-light border">
+              Sıralama: <span th:text="${sortBy}"></span> (<span th:text="${direction == 'desc' ? 'Azalan' : 'Artan'}"></span>)
+            </span>
           </div>
-          
-          <div class="col-12 mt-3">
-            <button type="submit" class="btn btn-primary">
-              <i class="fas fa-filter"></i> Filtrele
-            </button>
-            <a href="/transactions" class="btn btn-secondary">
-              <i class="fas fa-sync"></i> Sıfırla
-            </a>
-          </div>
-        </form>
-      </div>
-      
-      <!-- Aktif Filtreler -->
-      <div class="active-filters mt-3" th:if="${type != null || startDate != null || endDate != null || minAmount != null || maxAmount != null}">
-        <h6 class="text-muted mb-2">Aktif Filtreler:</h6>
-        <div class="d-flex flex-wrap gap-2">
-          <span class="badge bg-info" th:if="${type != null}">
-            İşlem Tipi: <span th:text="${type}"></span>
-            <a th:href="@{/transactions(startDate=${startDate},endDate=${endDate},minAmount=${minAmount},maxAmount=${maxAmount},sortBy=${sortBy},direction=${direction})}" class="text-white ms-1"><i class="fas fa-times-circle"></i></a>
-          </span>
-          
-          <span class="badge bg-info" th:if="${startDate != null && endDate != null}">
-            Tarih: <span th:text="${startDate}"></span> - <span th:text="${endDate}"></span>
-            <a th:href="@{/transactions(type=${type},minAmount=${minAmount},maxAmount=${maxAmount},sortBy=${sortBy},direction=${direction})}" class="text-white ms-1"><i class="fas fa-times-circle"></i></a>
-          </span>
-          
-          <span class="badge bg-info" th:if="${minAmount != null || maxAmount != null}">
-            Tutar: 
-            <span th:if="${minAmount != null}" th:text="${minAmount}"></span>
-            <span th:if="${minAmount != null && maxAmount != null}"> - </span>
-            <span th:if="${maxAmount != null}" th:text="${maxAmount}"></span> TL
-            <a th:href="@{/transactions(type=${type},startDate=${startDate},endDate=${endDate},sortBy=${sortBy},direction=${direction})}" class="text-white ms-1"><i class="fas fa-times-circle"></i></a>
-          </span>
-          
-          <span class="badge bg-info">
-            Sıralama: <span th:text="${sortBy}"></span> (<span th:text="${direction == 'desc' ? 'Azalan' : 'Artan'}"></span>)
-          </span>
         </div>
       </div>
     </div>
 
+    <div class="card">
     <div class="table-responsive">
-      <table class="table table-hover">
-        <thead class="table-dark">
+      <table class="table table-hover table-stack">
+        <thead>
           <tr>
             <th>#</th>
             <th>
-              <a th:href="@{/transactions(page=${currentPage},type=${type},startDate=${startDate},endDate=${endDate},minAmount=${minAmount},maxAmount=${maxAmount},sortBy=type,direction=${direction == 'asc' ? 'desc' : 'asc'})}" class="text-white text-decoration-none">
+              <a th:href="@{/transactions(page=${currentPage},type=${type},startDate=${startDate},endDate=${endDate},minAmount=${minAmount},maxAmount=${maxAmount},sortBy=type,direction=${direction == 'asc' ? 'desc' : 'asc'})}">
                 İŞLEM TİPİ
-                <i class="fas" th:classappend="${sortBy == 'type' ? (direction == 'asc' ? 'fa-sort-up' : 'fa-sort-down') : 'fa-sort'}"></i>
+                <i class="fas" aria-hidden="true" th:classappend="${sortBy == 'type' ? (direction == 'asc' ? 'fa-sort-up' : 'fa-sort-down') : 'fa-sort'}"></i>
               </a>
             </th>
             <th>AÇIKLAMA</th>
-            <th>
-              <a th:href="@{/transactions(page=${currentPage},type=${type},startDate=${startDate},endDate=${endDate},minAmount=${minAmount},maxAmount=${maxAmount},sortBy=amount,direction=${direction == 'asc' ? 'desc' : 'asc'})}" class="text-white text-decoration-none">
+            <th class="text-end">
+              <a th:href="@{/transactions(page=${currentPage},type=${type},startDate=${startDate},endDate=${endDate},minAmount=${minAmount},maxAmount=${maxAmount},sortBy=amount,direction=${direction == 'asc' ? 'desc' : 'asc'})}">
                 TUTAR
-                <i class="fas" th:classappend="${sortBy == 'amount' ? (direction == 'asc' ? 'fa-sort-up' : 'fa-sort-down') : 'fa-sort'}"></i>
+                <i class="fas" aria-hidden="true" th:classappend="${sortBy == 'amount' ? (direction == 'asc' ? 'fa-sort-up' : 'fa-sort-down') : 'fa-sort'}"></i>
               </a>
             </th>
             <th>
-              <a th:href="@{/transactions(page=${currentPage},type=${type},startDate=${startDate},endDate=${endDate},minAmount=${minAmount},maxAmount=${maxAmount},sortBy=date,direction=${direction == 'asc' ? 'desc' : 'asc'})}" class="text-white text-decoration-none">
+              <a th:href="@{/transactions(page=${currentPage},type=${type},startDate=${startDate},endDate=${endDate},minAmount=${minAmount},maxAmount=${maxAmount},sortBy=date,direction=${direction == 'asc' ? 'desc' : 'asc'})}">
                 TARİH
-                <i class="fas" th:classappend="${sortBy == 'date' ? (direction == 'asc' ? 'fa-sort-up' : 'fa-sort-down') : 'fa-sort'}"></i>
+                <i class="fas" aria-hidden="true" th:classappend="${sortBy == 'date' ? (direction == 'asc' ? 'fa-sort-up' : 'fa-sort-down') : 'fa-sort'}"></i>
               </a>
             </th>
             <th>DETAY</th>
           </tr>
         </thead>
         <tbody>
-          <tr th:each="transaction, iterStat : ${transactions}" th:id="'transaction-' + ${transaction.id}">
-            <td th:text="${iterStat.count}"></td>
-            <td>
-              <!-- İşlem tipine göre badge'ler -->
-              <span th:switch="${transaction.type.toString()}">
-                <span th:case="SALE" class="badge badge-custom bg-danger">
-                  <i class="fas fa-shopping-cart"></i> SATIŞ
-                </span>
-                <span th:case="STOCK_IN" class="badge badge-custom bg-success">
-                  <i class="fas fa-plus-circle"></i> STOK GİRİŞİ
-                </span>
-                <span th:case="STOCK_OUT" class="badge badge-custom bg-warning">
-                  <i class="fas fa-minus-circle"></i> STOK ÇIKIŞI
-                </span>
-                <span th:case="DEBT_IN" class="badge badge-custom bg-danger">
-                  <i class="fas fa-arrow-down"></i> BORÇ ALMA
-                </span>
-                <span th:case="DEBT_OUT" class="badge badge-custom bg-success">
-                  <i class="fas fa-arrow-up"></i> BORÇ VERME
-                </span>
-                <span th:case="DEBT_PAYMENT" class="badge badge-custom bg-danger">
-                  <i class="fas fa-money-bill-wave"></i> BORÇ ÖDEMESİ
-                </span>
-                <span th:case="DEBT_COLLECTION" class="badge badge-custom bg-success">
-                  <i class="fas fa-hand-holding-usd"></i> ALACAK TAHSİLATI
-                </span>
-                <span th:case="CUSTOMER_ADD" class="badge badge-custom bg-info">
-                  <i class="fas fa-user-plus"></i> MÜŞTERİ KAYDI
-                </span>
-              </span>
+          <th:block th:each="transaction, iterStat : ${transactions}">
+          <tr th:id="'transaction-' + ${transaction.id}">
+            <td data-label="#" th:text="${iterStat.count}"></td>
+            <td data-label="İşlem Tipi">
+              <th:block th:replace="~{::typeBadge(${transaction})}"></th:block>
             </td>
-            <td>
+            <td data-label="Açıklama">
               <!-- Kısa açıklama ve genişletme butonu -->
-              <div class="d-flex align-items-center">
+              <div class="d-flex align-items-center gap-2">
                 <span th:text="${#strings.abbreviate(transaction.description, 50)}"></span>
-                <button class="btn btn-sm text-primary ms-2 btn-detail-toggle" 
-                        type="button" 
-                        title="Detayları Göster/Gizle">
-                  <i class="fas fa-chevron-down"></i>
+                <button class="btn btn-sm btn-outline-secondary btn-detail-toggle"
+                        type="button"
+                        title="Detayları Göster/Gizle" aria-label="Detayları göster/gizle"
+                        th:attr="aria-controls='detail-' + ${transaction.id}">
+                  <i class="fas fa-chevron-down" aria-hidden="true"></i>
                 </button>
               </div>
             </td>
-            <td>
-              <span th:text="${#numbers.formatDecimal(transaction.amount, 0, 'COMMA', 2, 'POINT')} + ' TL'"></span>
-            </td>
-            <td th:text="${#temporals.format(transaction.date, 'dd MMMM yyyy EEEE - HH:mm ')}"></td>
-            <td>
+            <td class="text-end amount fw-semibold" data-label="Tutar"
+                th:text="${#numbers.formatDecimal(transaction.amount, 1, 'POINT', 2, 'COMMA')} + ' TL'"></td>
+            <td data-label="Tarih" th:text="${#temporals.format(transaction.date, 'dd MMMM yyyy EEEE - HH:mm ')}"></td>
+            <td class="cell-actions">
               <span th:switch="${transaction.type.toString()}">
-                <a th:case="SALE" class="btn btn-sm btn-outline-info" 
+                <a th:case="SALE" class="btn btn-sm btn-outline-primary"
                    th:if="${transaction.sale != null}"
                    th:href="@{/sales/detail/{id}(id=${transaction.sale.id})}">
-                  <i class="fas fa-eye"></i> Satış Detayı
+                  <i class="fas fa-eye" aria-hidden="true"></i> Satış Detayı
                 </a>
                 <a th:case="STOCK_IN" class="btn btn-sm btn-outline-success"
                    th:href="@{/transactions/detail/{id}(id=${transaction.id})}">
-                  <i class="fas fa-box"></i> Stok Detayı
+                  <i class="fas fa-box" aria-hidden="true"></i> Stok Detayı
                 </a>
-                <a th:case="STOCK_OUT" class="btn btn-sm btn-outline-warning"
+                <a th:case="STOCK_OUT" class="btn btn-sm btn-outline-secondary"
                    th:href="@{/transactions/detail/{id}(id=${transaction.id})}">
-                  <i class="fas fa-box"></i> Stok Detayı
+                  <i class="fas fa-box" aria-hidden="true"></i> Stok Detayı
                 </a>
-                <a th:if="${transaction.debt != null && 
-                          (transaction.type == T(com.halilsahin.stockautomation.enums.TransactionType).DEBT_IN || 
+                <a th:if="${transaction.debt != null &&
+                          (transaction.type == T(com.halilsahin.stockautomation.enums.TransactionType).DEBT_IN ||
                            transaction.type == T(com.halilsahin.stockautomation.enums.TransactionType).DEBT_OUT ||
                            transaction.type == T(com.halilsahin.stockautomation.enums.TransactionType).DEBT_PAYMENT ||
                            transaction.type == T(com.halilsahin.stockautomation.enums.TransactionType).DEBT_COLLECTION)}"
                    class="btn btn-sm btn-outline-primary"
                    th:href="@{/debts/detail/{id}(id=${transaction.debt.id})}">
-                  <i class="fas fa-file-invoice-dollar"></i> Borç Detayı
+                  <i class="fas fa-file-invoice-dollar" aria-hidden="true"></i> Borç Detayı
                 </a>
               </span>
             </td>
           </tr>
           <!-- Genişletilebilir detay satırı -->
-          <tr th:id="'detail-' + ${transaction.id}" class="d-none" th:each="transaction : ${transactions}">
+          <tr th:id="'detail-' + ${transaction.id}" class="d-none">
             <td colspan="6" class="bg-light">
               <div class="p-3">
                 <div class="mb-3">
-                  <h6 class="text-primary">Tam Açıklama:</h6>
+                  <h3 class="h6 text-primary">Tam Açıklama:</h3>
                   <p th:text="${transaction.description}"></p>
                 </div>
                 <div class="row">
                   <div class="col-md-6">
-                    <h6 class="text-primary">İşlem Bilgileri:</h6>
+                    <h3 class="h6 text-primary">İşlem Bilgileri:</h3>
                     <ul class="list-unstyled">
                       <li><strong>İşlem ID:</strong> <span th:text="${transaction.id}"></span></li>
                       <li><strong>İşlem Tipi:</strong> <span th:text="${transaction.type}"></span></li>
                       <li><strong>Tarih:</strong> <span th:text="${#temporals.format(transaction.date, 'dd MMMM yyyy EEEE - HH:mm')}"></span></li>
-                      <li><strong>Tutar:</strong> <span th:text="${#numbers.formatDecimal(transaction.amount, 0, 'COMMA', 2, 'POINT')} + ' TL'"></span></li>
+                      <li><strong>Tutar:</strong> <span th:text="${#numbers.formatDecimal(transaction.amount, 1, 'POINT', 2, 'COMMA')} + ' TL'"></span></li>
                     </ul>
                   </div>
                   <div class="col-md-6">
                     <div th:if="${transaction.product != null}">
-                      <h6 class="text-primary">Ürün Bilgileri:</h6>
+                      <h3 class="h6 text-primary">Ürün Bilgileri:</h3>
                       <ul class="list-unstyled">
                         <li><strong>Ürün Adı:</strong> <span th:text="${transaction.product.name}"></span></li>
                         <li><strong>Barkod:</strong> <span th:text="${transaction.product.barcode}"></span></li>
-                        <li><strong>Birim Fiyat:</strong> <span th:text="${#numbers.formatDecimal(transaction.product.price, 0, 'COMMA', 2, 'POINT')} + ' TL'"></span></li>
+                        <li><strong>Birim Fiyat:</strong> <span th:text="${#numbers.formatDecimal(transaction.product.price, 1, 'POINT', 2, 'COMMA')} + ' TL'"></span></li>
                       </ul>
                     </div>
                     <div th:if="${transaction.customer != null}">
-                      <h6 class="text-primary">Müşteri Bilgileri:</h6>
+                      <h3 class="h6 text-primary">Müşteri Bilgileri:</h3>
                       <ul class="list-unstyled">
                         <li><strong>Müşteri:</strong> <span th:text="${transaction.customer.firstName + ' ' + transaction.customer.lastName}"></span></li>
                         <li><strong>Telefon:</strong> <span th:text="${transaction.customer.phoneNumber}"></span></li>
@@ -531,29 +360,32 @@
               </div>
             </td>
           </tr>
+          </th:block>
         </tbody>
       </table>
+    </div>
+    </div>
 
       <!-- Pagination -->
-      <div class="d-flex justify-content-between align-items-center mt-4">
+      <div class="d-flex flex-wrap gap-2 justify-content-between align-items-center mt-3">
         <div>
           Toplam <span th:text="${totalItems}"></span> işlem,
           Sayfa <span th:text="${currentPage + 1}"></span> / <span th:text="${totalPages}"></span>
         </div>
 
-        <nav th:if="${totalPages > 1}">
-          <ul class="pagination mb-0">
+        <nav th:if="${totalPages > 1}" aria-label="Sayfalar">
+          <ul class="pagination flex-wrap mb-0">
             <!-- İlk Sayfa -->
             <li class="page-item" th:classappend="${currentPage == 0} ? 'disabled'">
-              <a class="page-link" th:href="@{/transactions(page=0,sortBy=${sortBy},direction=${direction},type=${type},startDate=${startDate},endDate=${endDate},minAmount=${minAmount},maxAmount=${maxAmount})}">
-                <i class="fas fa-angle-double-left"></i>
+              <a class="page-link" th:href="@{/transactions(page=0,sortBy=${sortBy},direction=${direction},type=${type},startDate=${startDate},endDate=${endDate},minAmount=${minAmount},maxAmount=${maxAmount})}" aria-label="İlk sayfa">
+                <i class="fas fa-angle-double-left" aria-hidden="true"></i>
               </a>
             </li>
 
             <!-- Önceki Sayfa -->
             <li class="page-item" th:classappend="${currentPage == 0} ? 'disabled'">
-              <a class="page-link" th:href="@{/transactions(page=${currentPage - 1},sortBy=${sortBy},direction=${direction},type=${type},startDate=${startDate},endDate=${endDate},minAmount=${minAmount},maxAmount=${maxAmount})}">
-                <i class="fas fa-angle-left"></i>
+              <a class="page-link" th:href="@{/transactions(page=${currentPage - 1},sortBy=${sortBy},direction=${direction},type=${type},startDate=${startDate},endDate=${endDate},minAmount=${minAmount},maxAmount=${maxAmount})}" aria-label="Önceki sayfa">
+                <i class="fas fa-angle-left" aria-hidden="true"></i>
               </a>
             </li>
 
@@ -567,23 +399,22 @@
 
             <!-- Sonraki Sayfa -->
             <li class="page-item" th:classappend="${currentPage == totalPages - 1} ? 'disabled'">
-              <a class="page-link" th:href="@{/transactions(page=${currentPage + 1},sortBy=${sortBy},direction=${direction},type=${type},startDate=${startDate},endDate=${endDate},minAmount=${minAmount},maxAmount=${maxAmount})}">
-                <i class="fas fa-angle-right"></i>
+              <a class="page-link" th:href="@{/transactions(page=${currentPage + 1},sortBy=${sortBy},direction=${direction},type=${type},startDate=${startDate},endDate=${endDate},minAmount=${minAmount},maxAmount=${maxAmount})}" aria-label="Sonraki sayfa">
+                <i class="fas fa-angle-right" aria-hidden="true"></i>
               </a>
             </li>
 
             <!-- Son Sayfa -->
             <li class="page-item" th:classappend="${currentPage == totalPages - 1} ? 'disabled'">
-              <a class="page-link" th:href="@{/transactions(page=${totalPages - 1},sortBy=${sortBy},direction=${direction},type=${type},startDate=${startDate},endDate=${endDate},minAmount=${minAmount},maxAmount=${maxAmount})}">
-                <i class="fas fa-angle-double-right"></i>
+              <a class="page-link" th:href="@{/transactions(page=${totalPages - 1},sortBy=${sortBy},direction=${direction},type=${type},startDate=${startDate},endDate=${endDate},minAmount=${minAmount},maxAmount=${maxAmount})}" aria-label="Son sayfa">
+                <i class="fas fa-angle-double-right" aria-hidden="true"></i>
               </a>
             </li>
           </ul>
         </nav>
       </div>
-    </div>
-  </div>
-</div>
+  </section>
+</main>
 
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
 

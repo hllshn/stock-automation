@@ -5,14 +5,14 @@ import com.halilsahin.stockautomation.entity.*;
 import com.halilsahin.stockautomation.enums.DebtDirection;
 import com.halilsahin.stockautomation.enums.DebtType;
 import com.halilsahin.stockautomation.enums.PaymentMethod;
-import com.halilsahin.stockautomation.repository.DebtRepository;
-import com.halilsahin.stockautomation.repository.TransactionRepository;
 import com.halilsahin.stockautomation.service.*;
 import com.halilsahin.stockautomation.util.DebtExcelExporter;
 import com.halilsahin.stockautomation.util.DebtPDFExporter;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.core.io.Resource;
-import org.springframework.core.io.UrlResource;
+import org.springframework.core.io.FileSystemResource;
+import org.springframework.http.ContentDisposition;
+import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
@@ -25,13 +25,11 @@ import java.io.IOException;
 import java.math.BigDecimal;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.nio.file.Paths;
+import java.nio.charset.StandardCharsets;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
-import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
-import java.util.HashMap;
 
 import jakarta.servlet.http.HttpServletResponse;
 import com.itextpdf.text.DocumentException;
@@ -44,145 +42,22 @@ public class DebtController {
     private final ProductService productService;
     private final CustomerService customerService;
     private final DocumentService documentService;
-    private final TransactionRepository transactionRepository;
-    private final DebtRepository debtRepository;
-    private final TransactionService transactionService;
 
     @Autowired
-    public DebtController(DebtService debtService, ProductService productService, CustomerService customerService, DocumentService documentService, TransactionRepository transactionRepository, DebtRepository debtRepository, TransactionService transactionService) {
+    public DebtController(DebtService debtService, ProductService productService, CustomerService customerService, DocumentService documentService) {
         this.debtService = debtService;
         this.productService = productService;
         this.customerService = customerService;
         this.documentService = documentService;
-        this.transactionRepository = transactionRepository;
-        this.debtRepository = debtRepository;
-        this.transactionService = transactionService;
-    }
-
-    // Borç Girişi
-    @PostMapping("/add")
-    public String addDebt(@RequestParam Long customerId,
-                         @RequestParam double amount,
-                         @RequestParam String dueDate,
-                         @RequestParam DebtType debtType,
-                         @RequestParam DebtDirection direction,
-                         @RequestParam(required = false) MultipartFile documentFile,
-                         @RequestParam(required = false) Integer installments,
-                         Model model) {
-        
-        Customer customer = customerService.findCustomerById(customerId);
-        if (customer == null) {
-            model.addAttribute("error", "Müşteri bulunamadı");
-            return Constants.DEBTS;
-        }
-
-        Debt debt = new Debt();
-        debt.setCustomer(customer);
-        debt.setAmount(amount);
-        debt.setDueDate(LocalDateTime.parse(dueDate));
-        debt.setDebtType(debtType);
-        debt.setDirection(direction);
-        debt.setPaid(false);
-        debt.setCreatedAt(LocalDateTime.now());
-
-        // Taksit işlemleri
-        if (installments != null && installments > 1) {
-            List<Installment> installmentList = new ArrayList<>();
-            double installmentAmount = amount / installments;
-            LocalDateTime installmentDueDate = debt.getDueDate();
-            
-            for (int i = 0; i < installments; i++) {
-                Installment inst = new Installment();
-                inst.setAmount(installmentAmount);
-                inst.setDueDate(installmentDueDate.plusMonths(i));
-                inst.setPaid(false);
-                inst.setDebt(debt);
-                installmentList.add(inst);
-            }
-            debt.setInstallments(installmentList);
-        }
-
-        // Belge işlemleri
-        if (documentFile != null && !documentFile.isEmpty()) {
-            try {
-                Document document = new Document();
-                String filePath = documentService.saveDocument(documentFile);
-                document.setFileName(documentFile.getOriginalFilename());
-                document.setFilePath(filePath);
-                document.setFileType(documentFile.getContentType());
-                document.setFileSize(documentFile.getSize() / 1024);
-                document.setContentType(documentFile.getContentType());
-                document.setDebt(debt);
-                debt.getDocuments().add(document);
-            } catch (IOException e) {
-                model.addAttribute("error", "Belge kaydedilemedi: " + e.getMessage());
-                return Constants.DEBTS;
-            }
-        }
-
-        debtService.addDebt(debt);
-        return "redirect:/debts";
-    }
-
-    // Ürün borcu için ayrı endpoint
-    @PostMapping("/add-product-debt")
-    public String addProductDebt(@RequestParam Long customerId,
-                               @RequestParam String dueDate,
-                               @RequestParam DebtDirection direction,
-                               @RequestParam List<Long> productIds,
-                               @RequestParam List<Integer> quantities,
-                               @RequestParam List<BigDecimal> prices,
-                               @RequestParam(required = false) Integer installments,
-                               @RequestParam(required = false) MultipartFile documentFile,
-                               Model model) {
-
-        Customer customer = customerService.findCustomerById(customerId);
-        if (customer == null) {
-            model.addAttribute("error", "Müşteri bulunamadı");
-            return Constants.DEBTS;
-        }
-
-        // Yeni borç kaydı oluştur
-        Debt debt = new Debt();
-        debt.setCustomer(customer);
-        debt.setDueDate(LocalDateTime.parse(dueDate));
-        debt.setDebtType(DebtType.PRODUCT); // Ürün borcu
-        debt.setDirection(direction);
-        debt.setPaid(false);
-        debt.setCreatedAt(LocalDateTime.now());
-
-        // Ürünleri ekle
-        for (int i = 0; i < productIds.size(); i++) {
-            Product product = productService.findById(productIds.get(i));
-            if (product != null) {
-                debt.addProduct(product, quantities.get(i), prices.get(i));
-            }
-        }
-
-        // Taksit ve belge işlemleri aynı şekilde devam eder...
-        // ...
-
-        debtService.addDebt(debt);
-        return "redirect:/debts";
     }
 
     // Borçları listeleme
-    @GetMapping
+    // Detaylı liste (taksit, belge, tedarikçi borçları, filtreler). Sade veresiye defteri: VeresiyeController
+    @GetMapping("/all")
     public String getAllDebts(
             @RequestParam(required = false) String sortBy,
             @RequestParam(required = false, defaultValue = "desc") String direction,
             Model model) {
-        // Önce istatistikleri al
-        Map<String, Object> stats = debtService.getDebtStatistics();
-        if (stats == null) {
-            stats = new HashMap<>();
-            stats.put("totalDebtAmount", 0.0);
-            stats.put("paidDebtAmount", 0.0);
-            stats.put("unpaidDebtAmount", 0.0);
-            stats.put("overdueDebts", new ArrayList<>());
-            stats.put("upcomingDebts", new ArrayList<>());
-        }
-
         List<Debt> debts;
         if (sortBy != null && !sortBy.isEmpty()) {
             debts = debtService.getAllDebtsSorted(sortBy, direction);
@@ -193,7 +68,7 @@ public class DebtController {
         model.addAttribute("debts", debts);
         model.addAttribute("customers", customerService.getAllCustomers());
         model.addAttribute("products", productService.findAll());
-        model.addAttribute("stats", stats);
+        model.addAttribute("stats", debtService.getDebtStatistics());
         model.addAttribute("sortBy", sortBy);
         model.addAttribute("direction", direction);
         return "debts";
@@ -243,21 +118,20 @@ public class DebtController {
         return "debts";
     }
 
-    // Müşteriye göre borç arama
-    @GetMapping("/search")
-    public String searchDebts(@RequestParam String customerName, Model model) {
-        model.addAttribute(Constants.DEBTS, debtService.findDebtsByCustomerName(customerName));
-        model.addAttribute(Constants.PRODUCTS, productService.findAll());  // Ürünleri de model'e ekleyelim
-        return Constants.DEBTS;
-    }
-
     // Ödeme işlemi
     @PostMapping("/pay/{id}")
     public String payDebt(@PathVariable Long id, 
                      @RequestParam PaymentMethod paymentMethod,
-                     @RequestParam BigDecimal amount) {
-        debtService.payDebt(id, paymentMethod, amount);
-        return "redirect:/debts";
+                     @RequestParam BigDecimal amount,
+                     RedirectAttributes redirectAttributes) {
+        try {
+            debtService.payDebt(id, paymentMethod, amount);
+            redirectAttributes.addFlashAttribute("success", "Ödeme kaydedildi");
+        } catch (IllegalArgumentException e) {
+            redirectAttributes.addFlashAttribute("error", e.getMessage());
+            return "redirect:/debts/payment/" + id;
+        }
+        return "redirect:/debts/all";
     }
 
     // ÖDEME EKRANI: payment.html (Ödeme yapmak için ayrı ekran)
@@ -265,128 +139,81 @@ public class DebtController {
     public String showPaymentForm(@PathVariable Long id, Model model) {
         Debt debt = debtService.findDebtById(id);
         model.addAttribute("debt", debt);
-        model.addAttribute("paymentMethods", PaymentMethod.values());
         return "payments";
     }
 
     // Taksit ödeme işlemi
     @PostMapping("/pay-installment/{id}")
-    public String payInstallment(@PathVariable Long id, Model model) {
+    public String payInstallment(@PathVariable Long id, RedirectAttributes redirectAttributes) {
         Installment installment = debtService.findInstallmentById(id);
-        if (installment != null && !installment.isPaid()) {
-            installment.setPaid(true);
-            debtService.saveInstallment(installment);
-
-            // Transaction kaydı
-            Transaction transaction = Transaction.createDebtTransaction(
-                null, // customer null for now
-                BigDecimal.valueOf(-installment.getAmount()), // negative for DEBT_OUT
-                BigDecimal.ZERO, // previous balance
-                BigDecimal.ZERO  // new balance
-            );
-            transaction.setDescription("Taksit Ödendi: " + installment.getAmount() + " TL");
-            transactionService.save(transaction);
-        }
-
-        assert installment != null;
-        return "redirect:/debts/payment/" + installment.getDebt().getId();
-    }
-
-    @GetMapping("/document/{id}")
-    public ResponseEntity<Resource> viewDocument(@PathVariable Long id) {
-        Document document = documentService.findById(id);
-        if (document == null) {
-            return ResponseEntity.notFound().build();
-        }
-
+        Long debtId = installment.getDebt().getId();
         try {
-            String filePath = "src/main/resources/static" + document.getFilePath();
-            Path path = Paths.get(filePath);
-            Resource resource = new UrlResource(path.toUri());
-
-            if (resource.exists() && resource.isReadable()) {
-                String contentType = Files.probeContentType(path);
-                if (contentType == null) {
-                    contentType = "application/octet-stream";
-                }
-
-                return ResponseEntity.ok()
-                        .contentType(MediaType.parseMediaType(contentType))
-                        .header(HttpHeaders.CONTENT_DISPOSITION, "inline; filename=\"" + document.getFileName() + "\"")
-                        .body(resource);
-            }
-            return ResponseEntity.notFound().build();
-        } catch (IOException e) {
-            return ResponseEntity.internalServerError().build();
-        }
-    }
-
-    @PostMapping("/document/upload/{debtId}")
-    public String uploadDocuments(@PathVariable Long debtId, 
-                                @RequestParam("files") MultipartFile[] files) {
-        Debt debt = debtService.findDebtById(debtId);
-        if (debt != null) {
-            for (MultipartFile file : files) {
-                try {
-                    Document document = new Document();
-                    String filePath = documentService.saveDocument(file);
-                    document.setFileName(file.getOriginalFilename());
-                    document.setFilePath(filePath);
-                    document.setFileType(file.getContentType());
-                    document.setFileSize(file.getSize() / 1024); // KB cinsinden
-                    document.setContentType(file.getContentType());
-                    document.setDebt(debt);
-                    debt.getDocuments().add(document);
-                } catch (IOException e) {
-                    // Hata işleme
-                }
-            }
-            debtService.addDebt(debt);
+            debtService.payInstallment(id);
+            redirectAttributes.addFlashAttribute("success", "Taksit ödendi");
+        } catch (IllegalArgumentException e) {
+            redirectAttributes.addFlashAttribute("error", e.getMessage());
         }
         return "redirect:/debts/payment/" + debtId;
     }
 
-    @GetMapping("/document/download/{id}")
-    public ResponseEntity<Resource> downloadDocument(@PathVariable Long id) {
+    @GetMapping("/document/{id}")
+    public ResponseEntity<Resource> viewDocument(@PathVariable Long id) {
+        return serveDocument(id, true);
+    }
+
+    // Belgeler sadece giriş yapmış kullanıcıya, izinli tipte ve doğru Content-Type ile sunulur
+    private ResponseEntity<Resource> serveDocument(Long id, boolean inline) {
         Document document = documentService.findById(id);
         if (document == null) {
             return ResponseEntity.notFound().build();
         }
-
-        try {
-            Path path = Paths.get("src/main/resources/static" + document.getFilePath());
-            Resource resource = new UrlResource(path.toUri());
-
-            return ResponseEntity.ok()
-                    .contentType(MediaType.parseMediaType(document.getContentType()))
-                    .header(HttpHeaders.CONTENT_DISPOSITION, 
-                            "attachment; filename=\"" + document.getFileName() + "\"")
-                    .body(resource);
-        } catch (IOException e) {
-            return ResponseEntity.internalServerError().build();
+        Path path = documentService.resolve(document.getFilePath());
+        if (!Files.isReadable(path)) {
+            return ResponseEntity.notFound().build();
         }
+        String contentType = documentService.contentTypeOf(path.getFileName().toString());
+        if (contentType == null) {
+            // Eski, izin listesinde olmayan dosyalar (ör. .svg/.html) tarayıcıda çalışmasın: sadece indirme
+            contentType = MediaType.APPLICATION_OCTET_STREAM_VALUE;
+            inline = false;
+        }
+        String fileName = document.getFileName() != null ? document.getFileName() : path.getFileName().toString();
+        ContentDisposition disposition = (inline ? ContentDisposition.inline() : ContentDisposition.attachment())
+                .filename(fileName, StandardCharsets.UTF_8).build();
+        return ResponseEntity.ok()
+                .contentType(MediaType.parseMediaType(contentType))
+                .header(HttpHeaders.CONTENT_DISPOSITION, disposition.toString())
+                .header("X-Content-Type-Options", "nosniff")
+                .body(new FileSystemResource(path));
     }
 
-    @GetMapping("/document/view/{id}")
-    public String viewDocumentPage(@PathVariable Long id, Model model) {
-        Document document = documentService.findById(id);
-        if (document == null) {
-            return "redirect:/debts";
-        }
-        model.addAttribute("document", document);
-        return "document-viewer";
+    private void attachDocument(Debt debt, MultipartFile file) throws IOException {
+        Document document = new Document();
+        String filePath = documentService.saveDocument(file);
+        String contentType = documentService.contentTypeOf(filePath);
+        document.setFileName(file.getOriginalFilename());
+        document.setFilePath(filePath);
+        document.setFileType(contentType);
+        document.setFileSize(file.getSize() / 1024); // KB cinsinden
+        document.setContentType(contentType);
+        document.setDebt(debt);
+        debt.getDocuments().add(document);
+    }
+
+    @GetMapping("/document/download/{id}")
+    public ResponseEntity<Resource> downloadDocument(@PathVariable Long id) {
+        return serveDocument(id, false);
     }
 
     @GetMapping("/edit/{id}")
     public String showEditForm(@PathVariable Long id, Model model) {
         Debt debt = debtService.findDebtById(id);
         if (debt == null) {
-            return "redirect:/debts";
+            return "redirect:/debts/all";
         }
         
         model.addAttribute("debt", debt);
         model.addAttribute("customers", customerService.getAllCustomers());
-        model.addAttribute("products", productService.findAll());
         return "edit-debt";
     }
 
@@ -394,21 +221,28 @@ public class DebtController {
     public String updateDebt(@PathVariable Long id,
                             @RequestParam Long customerId,
                             @RequestParam DebtDirection direction,
-                            @RequestParam double amount,
-                            @RequestParam(required = false) Long productId,
+                            @RequestParam BigDecimal amount,
                             @RequestParam String dueDate,
                             @RequestParam DebtType debtType,
                             @RequestParam(required = false) MultipartFile[] files,
-                            Model model) {
+                            RedirectAttributes redirectAttributes) {
         Debt debt = debtService.findDebtById(id);
-        if (debt == null) {
-            return "redirect:/debts";
+        Customer customer = customerService.findCustomerById(customerId);
+        if (customer == null) {
+            redirectAttributes.addFlashAttribute("error", "Müşteri bulunamadı");
+            return "redirect:/debts/edit/" + id;
         }
 
-        // Temel bilgileri güncelle
-        debt.setCustomer(customerService.findCustomerById(customerId));
+        // Temel bilgileri güncelle (tutar = kalan tutar; ödenen kısım korunur)
+        try {
+            debtService.changeRemainingAmount(debt, amount);
+        } catch (IllegalArgumentException e) {
+            redirectAttributes.addFlashAttribute("error", e.getMessage());
+            return "redirect:/debts/edit/" + id;
+        }
+        Customer previousCustomer = debt.getCustomer();
+        debt.setCustomer(customer);
         debt.setDirection(direction);
-        debt.setAmount(amount);
         debt.setDueDate(LocalDateTime.parse(dueDate));
         debt.setDebtType(debtType);
 
@@ -417,24 +251,16 @@ public class DebtController {
             for (MultipartFile file : files) {
                 if (!file.isEmpty()) {
                     try {
-                        Document document = new Document();
-                        String filePath = documentService.saveDocument(file);
-                        document.setFileName(file.getOriginalFilename());
-                        document.setFilePath(filePath);
-                        document.setFileType(file.getContentType());
-                        document.setFileSize(file.getSize() / 1024);
-                        document.setContentType(file.getContentType());
-                        document.setDebt(debt);
-                        debt.getDocuments().add(document);
+                        attachDocument(debt, file);
                     } catch (IOException e) {
-                        model.addAttribute("error", "Belge yüklenirken hata oluştu: " + e.getMessage());
+                        redirectAttributes.addFlashAttribute("error", "Belge yüklenirken hata oluştu: " + e.getMessage());
                     }
                 }
             }
         }
 
-        debtService.addDebt(debt); // Güncelleme için aynı metodu kullanabiliriz
-        return "redirect:/debts";
+        debtService.updateDebt(debt, previousCustomer); // hareket kaydı yazmaz (çift DEBT_IN/OUT olmasın)
+        return "redirect:/debts/all";
     }
 
     @PostMapping("/document/delete/{docId}")
@@ -445,7 +271,7 @@ public class DebtController {
             documentService.deleteDocument(docId);
             return "redirect:/debts/edit/" + debtId;
         }
-        return "redirect:/debts";
+        return "redirect:/debts/all";
     }
 
     @GetMapping("/export/pdf")

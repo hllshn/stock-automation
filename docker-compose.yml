@@ -6,10 +6,8 @@ services:
     container_name: postgres-container
     environment:
       POSTGRES_USER: root
-      POSTGRES_PASSWORD: 1234
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?set DB_PASSWORD in .env}
       POSTGRES_DB: stock_db
-    ports:
-      - "5432:5432"
     restart: always
     networks:
       - app-network
@@ -21,18 +19,25 @@ services:
       context: .
       dockerfile: Dockerfile
       args:
-        VERSION: 2.0.1
+        VERSION: 3.0.0
       labels:
-        - "version=2.0.1"
-    image: abraxel/stock-automation:2.0.1
+        - "version=3.0.0"
+    image: abraxel/stock-automation:3.0.0
     container_name: spring-app-container
     ports:
-      - "8080:8080"
+      - "${APP_PORT:-8080}:8080"
     restart: always
     environment:
+      # Customer runs the prod profile: login user "salim", password from .env
+      SPRING_PROFILES_ACTIVE: prod
+      APP_ADMIN_PASSWORD: ${APP_ADMIN_PASSWORD:?set APP_ADMIN_PASSWORD in .env}
       SPRING_DATASOURCE_URL: jdbc:postgresql://postgres-db:5432/stock_db
       SPRING_DATASOURCE_USERNAME: root
-      SPRING_DATASOURCE_PASSWORD: 1234
+      SPRING_DATASOURCE_PASSWORD: ${DB_PASSWORD:?set DB_PASSWORD in .env}
+      APP_API_KEY: ${APP_API_KEY:-}
+    volumes:
+      # Uploaded documents. Default: ./uploads next to this file (works on Windows too; ${HOME} may be unset there)
+      - ${UPLOAD_DIR:-./uploads}:/root/stock-automation-uploads
     depends_on:
       - postgres-db
     networks:

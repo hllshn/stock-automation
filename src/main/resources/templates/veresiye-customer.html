@@ -1,0 +1,185 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="tr">
+<head th:replace="~{fragments/head :: pageHead(${customer.firstName + ' ' + customer.lastName + ' - ' + mode.title})}"></head>
+<body>
+<div th:insert="~{fragments/navbar.html :: navbar}"></div>
+
+<main class="container mb-5">
+    <a th:href="${mode.base}" class="btn btn-link px-0 mt-3"><i class="fas fa-arrow-left" aria-hidden="true"></i> <span th:text="${mode.title}"></span></a>
+
+    <div th:if="${success}" class="alert alert-success alert-dismissible fade show">
+        <i class="fas fa-check-circle" aria-hidden="true"></i> <span th:text="${success}"></span>
+        <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Kapat"></button>
+    </div>
+    <div th:if="${error}" class="alert alert-danger alert-dismissible fade show">
+        <i class="fas fa-exclamation-circle" aria-hidden="true"></i> <span th:text="${error}"></span>
+        <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Kapat"></button>
+    </div>
+
+    <div class="page-head mt-1 align-items-end">
+        <div>
+            <h1 th:text="${customer.firstName + ' ' + customer.lastName}"></h1>
+            <div class="text-muted">
+                <i class="fas fa-phone" aria-hidden="true"></i> <span th:text="${customer.phoneNumber ?: 'Telefon yok'}"></span>
+                · <a th:href="@{/customers/detail/{id}(id=${customer.id})}">Müşteri kartı</a>
+            </div>
+        </div>
+        <div class="text-md-end">
+            <div class="stat-label text-muted" th:text="${mode.direction.name() == 'PAYABLE' ? 'Ona borcumuz' : 'Bize borcu'}"></div>
+            <div class="stat-value amount" th:classappend="${openTotal.signum() > 0} ? 'text-danger' : 'text-success'"
+                 th:text="${#numbers.formatDecimal(openTotal, 1, 'POINT', 2, 'COMMA')} + ' TL'"></div>
+        </div>
+    </div>
+
+    <div class="row g-3 mb-4">
+        <!-- Ödeme Al -->
+        <div class="col-12 col-lg-6">
+            <form class="card shadow-sm h-100" th:action="@{/debts/veresiye/collect}" method="post">
+                <div class="card-body">
+                    <h2 class="h5 card-title text-success"><i class="fas fa-money-bill-wave" aria-hidden="true"></i> <span th:text="${mode.payLabel}"></span></h2>
+                    <input type="hidden" name="customerId" th:value="${customer.id}">
+                    <input type="hidden" name="direction" th:value="${mode.direction}">
+                    <input type="hidden" name="back" value="customer">
+                    <label class="form-label" for="collectAmount">Tutar (TL)</label>
+                    <div class="input-group input-group-lg mb-3">
+                        <input type="number" class="form-control" name="amount" id="collectAmount" inputmode="decimal" step="0.01" min="0.01"
+                               th:max="${openTotal}" placeholder="Tutar" required th:disabled="${openTotal.signum() == 0}">
+                        <button type="button" class="btn btn-outline-secondary" th:disabled="${openTotal.signum() == 0}"
+                                th:attr="data-open=${openTotal}"
+                                onclick="document.getElementById('collectAmount').value = this.dataset.open">Tamamı</button>
+                    </div>
+                    <label class="form-label" for="collectMethod">Ödeme şekli</label>
+                    <div class="row g-2">
+                        <div class="col-12 col-sm">
+                        <select class="form-select" name="paymentMethod" id="collectMethod" th:disabled="${openTotal.signum() == 0}">
+                            <option th:each="m : ${paymentMethods}" th:value="${m}" th:text="${m.displayName}"></option>
+                        </select>
+                        </div>
+                        <div class="col-12 col-sm-auto">
+                        <button type="submit" class="btn btn-success text-nowrap w-100" onclick="lockSubmit(this)"
+                                th:disabled="${openTotal.signum() == 0}">
+                            <i class="fas fa-check" aria-hidden="true"></i> Kaydet
+                        </button>
+                        </div>
+                    </div>
+                    <div class="form-text">En eski borçtan başlayarak düşülür.</div>
+                </div>
+            </form>
+        </div>
+        <!-- Veresiye Yaz -->
+        <div class="col-12 col-lg-6">
+            <form class="card shadow-sm h-100" th:action="@{/debts/veresiye/add}" method="post">
+                <div class="card-body">
+                    <h2 class="h5 card-title text-primary"><i class="fas fa-pen" aria-hidden="true"></i> <span th:text="${mode.addLabel}"></span></h2>
+                    <input type="hidden" name="customerId" th:value="${customer.id}">
+                    <input type="hidden" name="direction" th:value="${mode.direction}">
+                    <input type="hidden" name="back" value="customer">
+                    <div class="row g-2 mb-3">
+                        <div class="col-12 col-sm-6">
+                            <label class="form-label" for="addAmount">Tutar (TL)</label>
+                            <input type="number" class="form-control form-control-lg" name="amount" id="addAmount" step="0.01" min="0.01"
+                                   inputmode="decimal" placeholder="Tutar" required>
+                        </div>
+                        <div class="col-12 col-sm-6">
+                            <label class="form-label" for="addDue">Ödeme tarihi <span class="text-muted">(isteğe bağlı)</span></label>
+                            <input type="date" class="form-control form-control-lg" name="dueDate" id="addDue" th:value="${defaultDueDate}">
+                        </div>
+                    </div>
+                    <label class="form-label" for="addNote">Açıklama <span class="text-muted">(isteğe bağlı)</span></label>
+                    <div class="row g-2">
+                        <div class="col-12 col-sm">
+                            <input type="text" class="form-control" name="note" id="addNote" maxlength="255" th:placeholder="${mode.noteHint}">
+                        </div>
+                        <div class="col-12 col-sm-auto">
+                            <button type="submit" class="btn btn-primary text-nowrap w-100" onclick="lockSubmit(this)">
+                                <i class="fas fa-check" aria-hidden="true"></i> Kaydet
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Açık veresiyeler -->
+    <h2 class="h5">Açık borçlar</h2>
+    <div class="card shadow-sm mb-4">
+        <div class="table-responsive">
+            <table class="table table-stack mb-0">
+                <thead class="table-light">
+                <tr>
+                    <th>Tarih</th>
+                    <th>Açıklama</th>
+                    <th class="text-end">Tutar</th>
+                    <th class="text-end">Kalan</th>
+                    <th>Vade</th>
+                </tr>
+                </thead>
+                <tbody>
+                <tr th:each="d : ${open}">
+                    <td data-label="Tarih" th:text="${d.createdAt != null ? #temporals.format(d.createdAt, 'dd.MM.yyyy') : '-'}"></td>
+                    <td data-label="Açıklama">
+                        <span th:if="${d.description != null}" th:text="${d.description}"></span>
+                        <span th:each="p, st : ${d.products}"
+                              th:text="${p.quantity + ' x ' + p.product.name + (st.last ? '' : ', ')}"></span>
+                        <span th:if="${d.description == null and #lists.isEmpty(d.products)}" class="text-muted">-</span>
+                    </td>
+                    <td class="text-end amount" data-label="Tutar" th:text="${#numbers.formatDecimal(d.originalAmount, 1, 'POINT', 2, 'COMMA')} + ' TL'"></td>
+                    <td class="text-end amount text-danger fw-bold" data-label="Kalan" th:text="${#numbers.formatDecimal(d.amount, 1, 'POINT', 2, 'COMMA')} + ' TL'"></td>
+                    <td data-label="Vade">
+                        <span th:if="${d.dueDate == null}" class="text-muted">Vadesiz</span>
+                        <span th:if="${d.dueDate != null}" th:classappend="${d.dueDate.isBefore(now)} ? 'badge bg-danger'"
+                              th:text="${#temporals.format(d.dueDate, 'dd.MM.yyyy')}"></span>
+                    </td>
+                </tr>
+                <tr th:if="${#lists.isEmpty(open)}" class="empty-row">
+                    <td colspan="5" class="text-center text-muted py-4">Açık borç yok.</td>
+                </tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <!-- Hareketler -->
+    <h2 class="h5">Geçmiş</h2>
+    <div class="card shadow-sm">
+        <div class="table-responsive">
+            <table class="table table-stack mb-0">
+                <thead class="table-light">
+                <tr>
+                    <th>Tarih</th>
+                    <th>İşlem</th>
+                    <th class="text-end">Tutar</th>
+                </tr>
+                </thead>
+                <tbody>
+                <tr th:each="t : ${history}">
+                    <td data-label="Tarih" th:text="${#temporals.format(t.date, 'dd.MM.yyyy HH:mm')}"></td>
+                    <td data-label="İşlem">
+                        <span th:if="${t.type == mode.addType}" class="badge bg-warning text-dark">Borç</span>
+                        <span th:if="${t.type == mode.payType}" class="badge bg-success">Ödeme</span>
+                    </td>
+                    <td class="text-end amount" data-label="Tutar"
+                        th:classappend="${t.type == mode.payType} ? 'text-success'"
+                        th:text="${(t.type == mode.payType ? '- ' : '+ ') + #numbers.formatDecimal(t.amount, 1, 'POINT', 2, 'COMMA')} + ' TL'"></td>
+                </tr>
+                <tr th:if="${#lists.isEmpty(history)}" class="empty-row">
+                    <td colspan="3" class="text-center text-muted py-4">Henüz hareket yok.</td>
+                </tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+</main>
+
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
+<script>
+    // Çift tıklamada iki kez kayıt olmasın
+    function lockSubmit(btn) {
+        if (btn.form.checkValidity()) {
+            setTimeout(() => btn.disabled = true, 0);
+        }
+    }
+</script>
+</body>
+</html>

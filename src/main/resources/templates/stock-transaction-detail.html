@@ -1,62 +1,57 @@
 <!DOCTYPE html>
 <html xmlns:th="http://www.thymeleaf.org" lang="tr">
-<head>
-    <meta charset="UTF-8">
-    <title>Stok İşlem Detayı</title>
-    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
-</head>
-<body class="bg-light">
+<head th:replace="~{fragments/head :: pageHead('Stok İşlem Detayı')}"></head>
+<body>
     <div th:insert="~{fragments/navbar.html :: navbar}"></div>
 
-    <div class="container mt-4">
+    <main class="container mb-5">
+        <div class="page-head">
+            <h1><i class="fas fa-box" aria-hidden="true"></i> Stok İşlem Detayı</h1>
+        </div>
         <div class="card">
-            <div class="card-header">
-                <h4>
-                    <i class="fas fa-box"></i> Stok İşlem Detayı
-                </h4>
-            </div>
             <div class="card-body">
-                <table class="table">
+                <table class="table mb-0">
                     <tr>
-                        <th>İşlem No:</th>
+                        <th scope="row">İşlem No</th>
                         <td th:text="${transaction.id}"></td>
                     </tr>
                     <tr>
-                        <th>İşlem Tipi:</th>
+                        <th scope="row">İşlem Tipi</th>
                         <td>
-                            <span th:if="${transaction.type == T(com.halilsahin.stockautomation.enums.TransactionType).STOCK_IN}" 
+                            <span th:if="${transaction.type == T(com.halilsahin.stockautomation.enums.TransactionType).STOCK_IN}"
                                   class="badge bg-success">
-                                <i class="fas fa-plus-circle"></i> Stok Girişi
+                                <i class="fas fa-plus-circle" aria-hidden="true"></i> Stok Girişi
                             </span>
-                            <span th:if="${transaction.type == T(com.halilsahin.stockautomation.enums.TransactionType).STOCK_OUT}" 
-                                  class="badge bg-warning">
-                                <i class="fas fa-minus-circle"></i> Stok Çıkışı
+                            <span th:if="${transaction.type == T(com.halilsahin.stockautomation.enums.TransactionType).STOCK_OUT}"
+                                  class="badge bg-warning text-dark">
+                                <i class="fas fa-minus-circle" aria-hidden="true"></i> Stok Çıkışı
                             </span>
                         </td>
                     </tr>
                     <tr>
-                        <th>Ürün:</th>
+                        <th scope="row">Ürün</th>
                         <td>
-                            <a th:href="@{/products/detail/{id}(id=${transaction.product.id})}" 
+                            <a th:href="@{/products/detail/{id}(id=${transaction.product.id})}"
                                th:text="${transaction.product.name}"></a>
                         </td>
                     </tr>
                     <tr>
-                        <th>Açıklama:</th>
+                        <th scope="row">Açıklama</th>
                         <td th:text="${transaction.description}"></td>
                     </tr>
                     <tr>
-                        <th>Tutar:</th>
-                        <td th:text="${#numbers.formatDecimal(transaction.amount, 0, 'COMMA', 2, 'POINT')} + ' TL'"></td>
+                        <th scope="row">Tutar</th>
+                        <td class="amount" th:text="${#numbers.formatDecimal(transaction.amount, 1, 'POINT', 2, 'COMMA')} + ' TL'"></td>
                     </tr>
                     <tr>
-                        <th>Tarih:</th>
+                        <th scope="row">Tarih</th>
                         <td th:text="${#temporals.format(transaction.date, 'dd MMMM yyyy EEEE - HH:mm')}"></td>
                     </tr>
                 </table>
             </div>
         </div>
-    </div>
+    </main>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
 </body>
-</html> 
+</html>
